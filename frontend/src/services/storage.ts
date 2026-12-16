@@ -25,7 +25,12 @@ import {
   DEFAULT_NOTIFICATIONS,
 } from './defaultData.ts';
 import { apiUrl, getApiTargetDescription } from '../config/api.ts';
-import { authFetch, getOptionalIdToken, subscribeToAuthState } from '../lib/firebase.ts';
+import {
+  authFetch,
+  getCurrentAuthUser,
+  getOptionalIdToken,
+  subscribeToAuthState,
+} from '../lib/firebase.ts';
 
 export { SUPPORTED_TOKENS, SEPOLIA_CONFIG };
 
@@ -116,7 +121,14 @@ class WeyvoraStorageService {
   };
   private backendStatus: BackendConnectionStatus = 'connecting';
   private lastBackendError: string | null = null;
+  private authReady = false;
   private authenticatedEmail: string | null = null;
+  private authenticatedUser: {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+  } | null = null;
+  private merchantRegistered = false;
 
   constructor() {
     this.initRealtimeSync();
@@ -147,8 +159,28 @@ class WeyvoraStorageService {
     return this.lastBackendError;
   }
 
+  public isAuthReady(): boolean {
+    return this.authReady;
+  }
+
+  public isAuthenticated(): boolean {
+    return Boolean(this.authenticatedUser?.uid);
+  }
+
+  public getAuthenticatedUser(): {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+  } | null {
+    return this.authenticatedUser;
+  }
+
   public getAuthenticatedEmail(): string | null {
     return this.authenticatedEmail;
+  }
+
+  public isMerchantRegistered(): boolean {
+    return this.merchantRegistered;
   }
 
   private markBackendConnected(): void {
@@ -202,12 +234,33 @@ class WeyvoraStorageService {
       }
     });
 
-    subscribeToAuthState((user) => {
+    void getCurrentAuthUser().then((user) => {
+      this.authReady = true;
       this.authenticatedEmail = user?.email || null;
+      this.authenticatedUser = user
+        ? { uid: user.uid, email: user.email, displayName: user.displayName }
+        : null;
       if (user) {
+        void this.ensureBackendMerchantSession(this.getAppMode());
         void this.syncFromServer('sepolia');
         void this.syncFromServer('demo');
       } else {
+        this.notify();
+      }
+    });
+
+    subscribeToAuthState((user) => {
+      this.authReady = true;
+      this.authenticatedEmail = user?.email || null;
+      this.authenticatedUser = user
+        ? { uid: user.uid, email: user.email, displayName: user.displayName }
+        : null;
+      if (user) {
+        void this.ensureBackendMerchantSession(this.getAppMode());
+        void this.syncFromServer('sepolia');
+        void this.syncFromServer('demo');
+      } else {
+        this.merchantRegistered = false;
         this.notify();
       }
     });
@@ -271,13 +324,25 @@ class WeyvoraStorageService {
     const endpoint = apiUrl(`/api/state?mode=${targetMode}`);
 
     try {
-      const response = await fetch(endpoint, {
+      let response = await fetch(endpoint, {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         cache: 'no-store',
       });
+      if (response.status === 401) {
+        const refreshedToken = await getOptionalIdToken(true);
+        if (refreshedToken) {
+          response = await fetch(endpoint, {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${refreshedToken}`,
+            },
+            cache: 'no-store',
+          });
+        }
+      }
       const contentType = response.headers.get('content-type') || '';
       if (response.status === 401) {
         return false;
@@ -350,6 +415,113 @@ class WeyvoraStorageService {
   public getProfile(mode?: 'demo' | 'sepolia'): BusinessProfile {
     const targetMode = mode || this.getAppMode();
     return this.memoryState[targetMode].profile;
+  }
+
+  public async ensureBackendMerchantSession(
+    mode?: 'demo' | 'sepolia'
+  ): Promise<{ authenticated: boolean; registered: boolean }> {
+    if (typeof window === 'undefined') {
+      return { authenticated: false, registered: false };
+    }
+    const targetMode = mode || this.getAppMode();
+    try {
+      const response = await authFetch(apiUrl(`/api/auth/me?mode=${targetMode}`), {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.ok || !contentType.includes('application/json')) {
+        return { authenticated: false, registered: false };
+      }
+      const payload = (await response.json()) as {
+        authenticated?: boolean;
+        user?: { uid?: string; email?: string; name?: string };
+        merchant?: { registered?: boolean; profile?: BusinessProfile };
+      };
+      this.markBackendConnected();
+      this.merchantRegistered = Boolean(payload.merchant?.registered);
+      if (payload.user?.email) {
+        this.authenticatedEmail = payload.user.email;
+      }
+      if (payload.merchant?.profile) {
+        this.memoryState[targetMode].profile = payload.merchant.profile;
+      }
+      this.notify();
+      return {
+        authenticated: Boolean(payload.authenticated),
+        registered: Boolean(payload.merchant?.registered),
+      };
+    } catch {
+      return { authenticated: false, registered: false };
+    }
+  }
+
+  public async registerMerchantProfileAsync(
+    updates: Partial<BusinessProfile>,
+    mode?: 'demo' | 'sepolia'
+  ): Promise<BusinessProfile> {
+    const targetMode = mode || this.getAppMode();
+    const response = await authFetch(apiUrl('/api/auth/register-merchant'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ mode: targetMode, profile: updates }),
+    });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        `Shared backend API at ${getApiTargetDescription()} is unreachable (HTTP ${response.status}).`
+      );
+    }
+    const payload = (await response.json()) as {
+      merchant?: { registered?: boolean; profile?: BusinessProfile };
+      error?: string;
+    };
+    if (!response.ok || !payload.merchant?.profile) {
+      throw new Error(payload.error || 'Failed to register merchant profile.');
+    }
+
+    this.markBackendConnected();
+    this.merchantRegistered = Boolean(payload.merchant.registered);
+    this.syncVersion[targetMode] += 1;
+    this.memoryState[targetMode].profile = payload.merchant.profile;
+    void this.syncFromServer(targetMode);
+    this.postLocalBroadcast(targetMode);
+    this.notify();
+    return payload.merchant.profile;
+  }
+
+  public async updateProfileAsync(
+    updates: Partial<BusinessProfile>,
+    mode?: 'demo' | 'sepolia'
+  ): Promise<BusinessProfile> {
+    const targetMode = mode || this.getAppMode();
+    const response = await authFetch(apiUrl('/api/profile'), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ mode: targetMode, updates }),
+    });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        `Shared backend API at ${getApiTargetDescription()} is unreachable (HTTP ${response.status}).`
+      );
+    }
+    const payload = (await response.json()) as BusinessProfile & { error?: string };
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error || 'Failed to save business profile.');
+    }
+    this.markBackendConnected();
+    this.syncVersion[targetMode] += 1;
+    this.memoryState[targetMode].profile = payload;
+    this.postLocalBroadcast(targetMode);
+    this.notify();
+    return payload;
   }
 
   public updateProfile(

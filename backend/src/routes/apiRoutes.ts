@@ -5,6 +5,7 @@
 
 import express from 'express';
 import type { Router } from 'express';
+import { createAuthController } from '../controllers/authController.ts';
 import { createHealthController } from '../controllers/healthController.ts';
 import { createInvoiceController } from '../controllers/invoiceController.ts';
 import { createPaymentController } from '../controllers/paymentController.ts';
@@ -15,6 +16,7 @@ import { handleSseEvents } from '../services/sseService.ts';
 export function createApiRouter(allowedOrigins: Set<string>): Router {
   const router = express.Router();
 
+  const authController = createAuthController();
   const healthController = createHealthController(allowedOrigins);
   const invoiceController = createInvoiceController();
   const paymentController = createPaymentController();
@@ -24,7 +26,9 @@ export function createApiRouter(allowedOrigins: Set<string>): Router {
   router.get('/events', handleSseEvents);
   router.get('/health', healthController.getHealth);
 
-  // Authenticated merchant dashboard endpoints (Firebase ID token required)
+  // Authenticated merchant session & dashboard endpoints (Firebase ID token required)
+  router.get('/auth/me', requireAuth, authController.getSession);
+  router.post('/auth/register-merchant', requireAuth, authController.registerMerchant);
   router.get('/state', requireAuth, healthController.getState);
   router.post('/notifications/read', requireAuth, healthController.markNotificationsRead);
   router.post('/reset-demo', requireAuth, healthController.resetDemo);

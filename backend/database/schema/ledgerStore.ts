@@ -181,6 +181,55 @@ export async function getOrCreateUser(uid: string, email: string) {
   }
 }
 
+export async function ensureUserAndMerchantSession(
+  uid: string,
+  email: string,
+  mode: AppMode
+): Promise<{
+  user: { uid: string; email: string };
+  profile: BusinessProfile;
+  registered: boolean;
+}> {
+  try {
+    const userRow = await getOrCreateUser(uid, email);
+    for (const targetMode of ['sepolia', 'demo'] as AppMode[]) {
+      await ensureModeSeeded(targetMode);
+      const profileRows = await db
+        .select()
+        .from(merchantProfiles)
+        .where(eq(merchantProfiles.mode, targetMode))
+        .limit(1);
+
+      if (profileRows[0] && !profileRows[0].ownerUid) {
+        await db
+          .update(merchantProfiles)
+          .set({ ownerUid: uid })
+          .where(eq(merchantProfiles.id, profileRows[0].id));
+      }
+    }
+
+    const activeRows = await db
+      .select()
+      .from(merchantProfiles)
+      .where(eq(merchantProfiles.mode, mode))
+      .limit(1);
+
+    const profile = activeRows[0]
+      ? mapProfileRow(activeRows[0])
+      : mode === 'sepolia'
+        ? { ...DEFAULT_SEPOLIA_PROFILE }
+        : { ...DEFAULT_DEMO_PROFILE };
+
+    return {
+      user: { uid: userRow.uid, email: userRow.email },
+      profile,
+      registered: Boolean(activeRows[0]),
+    };
+  } catch (error) {
+    wrapDbError('ensureUserAndMerchantSession failed', error);
+  }
+}
+
 export async function ensureModeSeeded(mode: AppMode): Promise<void> {
   try {
     const existing = await db
@@ -903,7 +952,8 @@ export async function updateInvoiceStatusInDb(params: {
 
 export async function updateProfileInDb(
   mode: AppMode,
-  updates: Partial<BusinessProfile>
+  updates: Partial<BusinessProfile>,
+  ownerUid?: string
 ): Promise<BusinessProfile> {
   try {
     await ensureModeSeeded(mode);
@@ -927,6 +977,7 @@ export async function updateProfileInDb(
     await db
       .update(merchantProfiles)
       .set({
+        ownerUid: rows[0]?.ownerUid || ownerUid || null,
         name: merged.name,
         email: merged.email,
         category: merged.category,
@@ -940,6 +991,29 @@ export async function updateProfileInDb(
     return merged;
   } catch (error) {
     wrapDbError('updateProfileInDb failed', error);
+  }
+}
+
+export async function registerMerchantProfileInDb(params: {
+  uid: string;
+  authEmail: string;
+  mode: AppMode;
+  updates: Partial<BusinessProfile>;
+}): Promise<{ user: { uid: string; email: string }; profile: BusinessProfile }> {
+  const { uid, authEmail, mode, updates } = params;
+  try {
+    const userRow = await getOrCreateUser(uid, authEmail);
+    const sanitizedUpdates: Partial<BusinessProfile> = {
+      ...updates,
+      email: updates.email?.trim() || authEmail,
+    };
+    const updatedProfile = await updateProfileInDb(mode, sanitizedUpdates, uid);
+    return {
+      user: { uid: userRow.uid, email: userRow.email },
+      profile: updatedProfile,
+    };
+  } catch (error) {
+    wrapDbError('registerMerchantProfileInDb failed', error);
   }
 }
 

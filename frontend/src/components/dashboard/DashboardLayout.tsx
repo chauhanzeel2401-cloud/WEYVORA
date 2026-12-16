@@ -244,11 +244,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
             {/* Google Merchant Sign-In / Session Button */}
             <button
-              onClick={() => {
-                if (authEmail) {
-                  void logOut();
-                } else {
-                  void signInWithGoogle();
+              onClick={async () => {
+                try {
+                  if (authEmail) {
+                    await logOut();
+                  } else {
+                    const user = await signInWithGoogle();
+                    if (user) {
+                      await weyvoraStorage.ensureBackendMerchantSession(appMode);
+                    }
+                  }
+                } catch (err) {
+                  console.error('[WEYVORA Auth]', err);
                 }
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium flex items-center gap-1.5 transition-colors border ${

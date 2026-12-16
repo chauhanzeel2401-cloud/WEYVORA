@@ -45,7 +45,13 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'website' | 'dashboard' | 'checkout'>(
     initialRoute.view
   );
-  const [dashboardTab, setDashboardTab] = useState<string>('overview');
+  const [dashboardTab, setDashboardTab] = useState<string>(() => {
+    if (typeof window !== 'undefined' && initialRoute.view === 'dashboard') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab')?.trim();
+      if (tabParam) return tabParam;
+    }
+    return 'overview';
+  });
   const [checkoutInvoiceId, setCheckoutInvoiceId] = useState<string | undefined>(
     initialRoute.invoiceId
   );
@@ -112,15 +118,34 @@ export default function App() {
     );
   };
 
-  const navigateToAppView = (view: 'website' | 'dashboard') => {
+  const selectDashboardTab = (tab: string) => {
+    setDashboardTab(tab);
+    if (typeof window !== 'undefined' && currentView === 'dashboard') {
+      const targetUrl = tab === 'overview' ? '/dashboard' : `/dashboard?tab=${encodeURIComponent(tab)}`;
+      if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
+        window.history.replaceState({ view: 'dashboard', tab }, '', targetUrl);
+      }
+    }
+  };
+
+  const navigateToAppView = (view: 'website' | 'dashboard', tabOverride?: string) => {
     setCheckoutInvoiceId(undefined);
     setCheckoutLinkId(undefined);
     setCurrentView(view);
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.pathname !== '/' || window.location.search || window.location.hash)
-    ) {
-      window.history.pushState({ view }, '', '/');
+    if (tabOverride) {
+      setDashboardTab(tabOverride);
+    }
+    if (typeof window !== 'undefined') {
+      const activeTab = tabOverride || dashboardTab;
+      const targetUrl =
+        view === 'dashboard'
+          ? activeTab === 'overview'
+            ? '/dashboard'
+            : `/dashboard?tab=${encodeURIComponent(activeTab)}`
+          : '/';
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== targetUrl) {
+        window.history.pushState({ view }, '', targetUrl);
+      }
     }
   };
 
@@ -180,8 +205,7 @@ export default function App() {
 
             <CapabilitiesSection
               onOpenDashboardTab={(tab) => {
-                setDashboardTab(tab);
-                navigateToAppView('dashboard');
+                navigateToAppView('dashboard', tab);
               }}
             />
 
@@ -201,7 +225,7 @@ export default function App() {
       {currentView === 'dashboard' && (
         <DashboardLayout
           currentTab={dashboardTab}
-          onSelectTab={setDashboardTab}
+          onSelectTab={selectDashboardTab}
           onExitToWebsite={() => navigateToAppView('website')}
           walletState={walletState}
           appMode={appMode}
@@ -210,9 +234,9 @@ export default function App() {
           {dashboardTab === 'overview' && (
             <OverviewView
               appMode={appMode}
-              onNavigate={setDashboardTab}
+              onNavigate={selectDashboardTab}
               onOpenCreateInvoice={() => {
-                setDashboardTab('invoices');
+                selectDashboardTab('invoices');
                 setIsCreateInvoiceModalOpen(true);
               }}
               onOpenCheckout={handleOpenCheckout}

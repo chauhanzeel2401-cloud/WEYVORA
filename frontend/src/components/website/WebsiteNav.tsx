@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WeyvoraLogo } from '../brand/WeyvoraLogo.tsx';
+import { weyvoraStorage } from '../../services/storage.ts';
 import { ArrowRight, Menu, X, Shield, Terminal, ArrowUpRight } from 'lucide-react';
 
 interface WebsiteNavProps {
@@ -19,6 +20,16 @@ export const WebsiteNav: React.FC<WebsiteNavProps> = ({
   onNavigateSection,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authEmail, setAuthEmail] = useState<string | null>(
+    weyvoraStorage.getAuthenticatedEmail()
+  );
+
+  useEffect(() => {
+    setAuthEmail(weyvoraStorage.getAuthenticatedEmail());
+    return weyvoraStorage.subscribe(() => {
+      setAuthEmail(weyvoraStorage.getAuthenticatedEmail());
+    });
+  }, []);
 
   const handleNavClick = (id: string) => {
     setMobileMenuOpen(false);
@@ -71,9 +82,10 @@ export const WebsiteNav: React.FC<WebsiteNavProps> = ({
         <div className="hidden sm:flex items-center gap-3 shrink-0">
           <button
             onClick={onOpenAuth}
-            className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-neutral-100 transition-colors"
+            className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-neutral-100 transition-colors max-w-[180px] truncate"
+            title={authEmail ? `Signed in as ${authEmail}` : 'Sign in with Google'}
           >
-            Sign In
+            {authEmail ? authEmail : 'Sign In'}
           </button>
           <button
             onClick={onOpenDashboard}
@@ -138,9 +150,9 @@ export const WebsiteNav: React.FC<WebsiteNavProps> = ({
                 setMobileMenuOpen(false);
                 onOpenAuth();
               }}
-              className="w-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-neutral-200 border border-[#171717] rounded bg-[#171717]"
+              className="w-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-neutral-200 border border-[#171717] rounded bg-[#171717] truncate px-3"
             >
-              Sign In
+              {authEmail ? authEmail : 'Sign In'}
             </button>
             <button
               onClick={() => {

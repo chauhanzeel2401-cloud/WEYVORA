@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   Wallet,
@@ -18,6 +18,7 @@ import {
 import { BusinessProfile, SupportedTokenSymbol } from '../../types/index.ts';
 import { weyvoraStorage, SUPPORTED_TOKENS, SEPOLIA_CONFIG } from '../../services/storage.ts';
 import { weyvoraWallet, WalletState } from '../../services/walletService.ts';
+import { logOut } from '../../lib/firebase.ts';
 import { truncateHash } from '../../utils/currency.ts';
 
 interface BusinessSettingsViewProps {
@@ -40,20 +41,46 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
   const [preferredToken, setPreferredToken] = useState<SupportedTokenSymbol>(profile.preferredToken);
   const [settlementAddress, setSettlementAddress] = useState(profile.settlementAddress);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  useEffect(() => {
+    const syncFromStore = () => {
+      const latest = weyvoraStorage.getProfile(activeMode);
+      setProfile(latest);
+      setName(latest.name);
+      setEmail(latest.email);
+      setCategory(latest.category);
+      setDisplayCurrency(latest.displayCurrency);
+      setPreferredToken(latest.preferredToken);
+      setSettlementAddress(latest.settlementAddress);
+    };
+    syncFromStore();
+    return weyvoraStorage.subscribe(syncFromStore);
+  }, [activeMode]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = weyvoraStorage.updateProfile({
-      name,
-      email,
-      category,
-      displayCurrency,
-      preferredToken,
-      settlementAddress,
-    }, activeMode);
-    setProfile(updated);
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2500);
+    setSaveError(null);
+    try {
+      const updated = await weyvoraStorage.updateProfileAsync(
+        {
+          name,
+          email,
+          category,
+          displayCurrency,
+          preferredToken,
+          settlementAddress,
+        },
+        activeMode
+      );
+      setProfile(updated);
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 2500);
+    } catch (err: unknown) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Failed to save merchant profile settings.'
+      );
+    }
   };
 
   const handleResetDemoData = () => {
@@ -86,6 +113,13 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
         <div className="p-3 rounded-lg bg-[#06110C] border border-[#171717] text-xs text-neutral-200 flex items-center gap-2">
           <Check size={14} className="text-neutral-100" />
           <span>Business profile settings successfully saved.</span>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/50 text-xs text-[#A31C18] flex items-center gap-2">
+          <AlertTriangle size={14} className="shrink-0" />
+          <span>{saveError}</span>
         </div>
       )}
 
@@ -281,7 +315,10 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
           </button>
 
           <button
-            onClick={onSignOut}
+            onClick={() => {
+              void logOut();
+              onSignOut();
+            }}
             className="px-4 py-2 rounded bg-[#06110C] border border-[#171717] hover:bg-[#171717] text-neutral-300 text-xs font-mono transition-colors"
           >
             Sign Out of Workspace

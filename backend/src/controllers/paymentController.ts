@@ -68,7 +68,7 @@ export function createPaymentController() {
           return;
         }
 
-        const updatedProfile = await updateProfileInDb(mode, updates);
+        const updatedProfile = await updateProfileInDb(mode, updates, req.user!.uid);
         broadcastSync(mode);
         res.json(updatedProfile);
       } catch (err: unknown) {

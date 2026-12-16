@@ -25,6 +25,7 @@ import {
   SUPPORTED_TOKENS,
   type BackendConnectionStatus,
 } from '../../services/storage.ts';
+import { signInWithGoogle } from '../../lib/firebase.ts';
 import { formatCurrency, formatTokenAmount, truncateHash } from '../../utils/currency.ts';
 import { buildInvoicePaymentUrl } from '../../utils/routing.ts';
 import { calculateLineItemsTotal } from '../../services/invoiceRules.ts';
@@ -72,6 +73,9 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [backendError, setBackendError] = useState<string | null>(
     weyvoraStorage.getLastBackendError()
   );
+  const [authEmail, setAuthEmail] = useState<string | null>(
+    weyvoraStorage.getAuthenticatedEmail()
+  );
 
   const reloadData = () => {
     const currentMode = propAppMode || weyvoraStorage.getAppMode();
@@ -80,6 +84,13 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setCustomers(weyvoraStorage.getCustomers(currentMode));
     setBackendStatus(weyvoraStorage.getBackendStatus());
     setBackendError(weyvoraStorage.getLastBackendError());
+    const email = weyvoraStorage.getAuthenticatedEmail();
+    setAuthEmail(email);
+    if (email) {
+      setFormError((prev) =>
+        prev && prev.includes('Please sign in with Google') ? null : prev
+      );
+    }
     setSelectedInvoice((prev) =>
       prev ? updatedInvoices.find((inv) => inv.id === prev.id) || prev : null
     );
@@ -538,9 +549,32 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         >
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             {formError && (
-              <div className="p-3 rounded bg-[#06110C] border border-[#A31C18]/50 flex items-center gap-2 text-xs text-[#A31C18]">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{formError}</span>
+              <div className="p-3 rounded bg-[#06110C] border border-[#A31C18]/50 flex items-center justify-between gap-3 text-xs text-[#A31C18]">
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{formError}</span>
+                </div>
+                {!authEmail && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const user = await signInWithGoogle();
+                        if (user) {
+                          await weyvoraStorage.ensureBackendMerchantSession(activeMode);
+                          setFormError(null);
+                        }
+                      } catch (err: unknown) {
+                        setFormError(
+                          err instanceof Error ? err.message : 'Google sign-in failed.'
+                        );
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded bg-[#A31C18] text-neutral-100 font-bold uppercase tracking-wider text-[10px] shrink-0 cursor-pointer"
+                  >
+                    Sign in with Google
+                  </button>
+                )}
               </div>
             )}
 

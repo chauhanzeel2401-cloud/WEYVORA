@@ -3,21 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import {
-  Eye,
-  EyeOff,
-  ShieldCheck,
-  Building,
-  Coins,
-  Wallet,
-  ArrowRight,
-  Check,
-  Sparkles,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { ShieldCheck } from 'lucide-react';
 import { weyvoraStorage, SUPPORTED_TOKENS } from '../../services/storage.ts';
 import { weyvoraWallet } from '../../services/walletService.ts';
-import { signInWithGoogle } from '../../lib/firebase.ts';
+import {
+  getCurrentAuthUser,
+  logOut,
+  signInWithGoogle,
+  subscribeToAuthState,
+} from '../../lib/firebase.ts';
 import { SupportedTokenSymbol } from '../../types/index.ts';
 import { WeyvoraOrbitMark } from '../brand/WeyvoraLogo.tsx';
 
@@ -30,10 +26,10 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const [mode, setMode] = useState<'signin' | 'register' | 'onboarding'>('signin');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [savingOnboarding, setSavingOnboarding] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   // Onboarding Wizard State (Steps 1 to 5)
   const [onboardingStep, setOnboardingStep] = useState(1);
@@ -43,15 +39,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [token, setToken] = useState<SupportedTokenSymbol>('USDC');
   const [isWalletConnected, setIsWalletConnected] = useState(false);
 
+  useEffect(() => {
+    void getCurrentAuthUser().then((user) => {
+      setCurrentUser(user);
+      if (user?.email) {
+        setEmail((prev) => prev || user.email || '');
+      }
+    });
+    return subscribeToAuthState((user) => {
+      setCurrentUser(user);
+      if (user?.email) {
+        setEmail((prev) => prev || user.email || '');
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      const profile = weyvoraStorage.getProfile();
+      if (profile.name) setBizName(profile.name);
+      if (profile.category) setBizCategory(profile.category);
+      if (profile.displayCurrency) setCurrency(profile.displayCurrency);
+      if (profile.preferredToken) setToken(profile.preferredToken);
+      setError(null);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const completeAuthenticatedEntry = async () => {
+    await weyvoraStorage.ensureBackendMerchantSession();
+    await Promise.all([
+      weyvoraStorage.syncFromServer('sepolia'),
+      weyvoraStorage.syncFromServer('demo'),
+    ]);
+    onSuccess();
+    onClose();
+  };
 
   const handleGoogleAuth = async () => {
     setError(null);
     setGoogleLoading(true);
     try {
-      await signInWithGoogle();
-      onSuccess();
-      onClose();
+      const user = await signInWithGoogle();
+      if (!user) {
+        return;
+      }
+      setCurrentUser(user);
+      if (user.email) setEmail(user.email);
+      await completeAuthenticatedEntry();
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : 'Google authentication was cancelled or failed.'
@@ -61,25 +97,67 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     }
   };
 
-  const handleSignIn = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      setError('Please fill in both email and password.');
-      return;
+  const handleContinueExistingSession = async () => {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      await completeAuthenticatedEntry();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to verify existing merchant session.'
+      );
+    } finally {
+      setGoogleLoading(false);
     }
-    onSuccess();
-    onClose();
   };
 
-  const handleStartRegister = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      setError('Please fill in your email and password.');
-      return;
-    }
-    setMode('onboarding');
-    setOnboardingStep(1);
+  const handleSwitchAccount = async () => {
     setError(null);
+    setGoogleLoading(true);
+    try {
+      await logOut();
+      const user = await signInWithGoogle();
+      if (!user) return;
+      setCurrentUser(user);
+      if (user.email) setEmail(user.email);
+      await completeAuthenticatedEntry();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Google account switch was cancelled or failed.'
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleStartRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      let activeUser = await getCurrentAuthUser();
+      if (!activeUser) {
+        activeUser = await signInWithGoogle();
+      }
+      if (!activeUser) {
+        return;
+      }
+      setCurrentUser(activeUser);
+      if (!email.trim() && activeUser.email) {
+        setEmail(activeUser.email);
+      }
+      await weyvoraStorage.ensureBackendMerchantSession();
+      setMode('onboarding');
+      setOnboardingStep(1);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Please complete Google authentication to register your merchant account.'
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleConnectWalletInWizard = async () => {
@@ -89,16 +167,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     }
   };
 
-  const handleFinishOnboarding = () => {
-    weyvoraStorage.updateProfile({
-      name: bizName,
-      email: email || 'finance@merchant.io',
-      category: bizCategory,
-      displayCurrency: currency,
-      preferredToken: token,
-    });
-    onSuccess();
-    onClose();
+  const handleFinishOnboarding = async () => {
+    setError(null);
+    setSavingOnboarding(true);
+    try {
+      let activeUser = await getCurrentAuthUser();
+      if (!activeUser) {
+        activeUser = await signInWithGoogle();
+      }
+      if (!activeUser) {
+        setError('Google authentication is required to complete merchant registration.');
+        return;
+      }
+
+      await weyvoraStorage.registerMerchantProfileAsync({
+        name: bizName.trim() || 'Aetherion Cloud Systems',
+        email: email.trim() || activeUser.email || 'finance@merchant.io',
+        category: bizCategory,
+        displayCurrency: currency,
+        preferredToken: token,
+      });
+
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save merchant registration details.'
+      );
+    } finally {
+      setSavingOnboarding(false);
+    }
   };
 
   return (
@@ -148,89 +246,99 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </div>
         )}
 
-        {/* SIGN IN FORM */}
+        {/* SIGN IN VIEW */}
         {mode === 'signin' && (
-          <form onSubmit={handleSignIn} className="mt-6 space-y-4 text-xs">
-            <button
-              type="button"
-              onClick={handleGoogleAuth}
-              disabled={googleLoading}
-              className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
-            >
-              {googleLoading ? 'Authenticating...' : 'Continue with Google'}
-            </button>
+          <div className="mt-6 space-y-4 text-xs">
+            {currentUser ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded bg-[#06110C] border border-[#171717] space-y-1">
+                  <div className="flex items-center gap-2 text-neutral-200 font-semibold">
+                    <ShieldCheck size={15} className="text-[#A31C18]" />
+                    <span>Authenticated Google Account</span>
+                  </div>
+                  <p className="text-xs font-mono text-neutral-400 break-all">
+                    {currentUser.email || currentUser.uid}
+                  </p>
+                </div>
 
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-[#06110C]" />
-              <span className="shrink mx-3 text-[10px] font-mono text-neutral-500 uppercase">
-                or preview workspace
-              </span>
-              <div className="flex-grow border-t border-[#06110C]" />
-            </div>
-
-            <div>
-              <label className="block text-neutral-300 font-semibold mb-1">Merchant Email</label>
-              <input
-                type="email"
-                required
-                placeholder="finance@merchant.io"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-neutral-300 font-semibold mb-1">Password</label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
-                />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-100"
+                  onClick={handleContinueExistingSession}
+                  disabled={googleLoading}
+                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
                 >
-                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  {googleLoading ? 'Loading Workspace...' : 'Open Merchant Workspace'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={googleLoading}
+                  className="w-full py-2.5 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18]/60 text-neutral-300 font-mono text-xs cursor-pointer"
+                >
+                  Switch Google Account
                 </button>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-neutral-400 leading-relaxed">
+                  Sign in with your Google account to access your registered merchant workspace,
+                  invoices, and Sepolia settlement ledger.
+                </p>
 
-            <div className="pt-2 space-y-2">
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18]/60 text-neutral-100 font-bold uppercase tracking-wider text-xs"
-              >
-                Open Demo Workspace
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={handleGoogleAuth}
+                  disabled={googleLoading}
+                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
+                >
+                  {googleLoading ? 'Authenticating...' : 'Continue with Google'}
+                </button>
+              </div>
+            )}
 
             <p className="text-center text-[11px] text-neutral-400 pt-2">
-              Don't have an account?{' '}
+              Need to set up your merchant profile?{' '}
               <button
                 type="button"
-                onClick={() => setMode('register')}
+                onClick={() => {
+                  setError(null);
+                  setMode('register');
+                }}
                 className="text-neutral-200 underline font-semibold"
               >
                 Register Merchant
               </button>
             </p>
-          </form>
+          </div>
         )}
 
-        {/* REGISTRATION FORM */}
+        {/* REGISTRATION VIEW */}
         {mode === 'register' && (
           <form onSubmit={handleStartRegister} className="mt-6 space-y-4 text-xs">
+            {currentUser ? (
+              <div className="p-3 rounded bg-[#06110C] border border-[#171717] space-y-1">
+                <div className="flex items-center gap-2 text-neutral-200 font-semibold">
+                  <ShieldCheck size={14} className="text-[#A31C18]" />
+                  <span>Google Account Connected</span>
+                </div>
+                <p className="text-[11px] font-mono text-neutral-400 break-all">
+                  {currentUser.email || currentUser.uid}
+                </p>
+              </div>
+            ) : (
+              <p className="text-neutral-400 leading-relaxed">
+                Connect your Google account to bind your merchant registration and save your
+                settlement settings to the shared ledger.
+              </p>
+            )}
+
             <div>
-              <label className="block text-neutral-300 font-semibold mb-1">Business Email</label>
+              <label className="block text-neutral-300 font-semibold mb-1">
+                Merchant Billing Email
+              </label>
               <input
                 type="email"
-                required
                 placeholder="contact@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -238,39 +346,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               />
             </div>
 
-            <div>
-              <label className="block text-neutral-300 font-semibold mb-1">Create Password</label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-100"
-                >
-                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-              </div>
-            </div>
-
             <button
               type="submit"
-              className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2"
+              disabled={googleLoading}
+              className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2 cursor-pointer"
             >
-              Continue to Onboarding Setup
+              {googleLoading
+                ? 'Connecting Google Account...'
+                : currentUser
+                ? 'Continue to Onboarding Setup'
+                : 'Continue with Google to Register'}
             </button>
 
             <p className="text-center text-[11px] text-neutral-400 pt-2">
               Already have an account?{' '}
               <button
                 type="button"
-                onClick={() => setMode('signin')}
+                onClick={() => {
+                  setError(null);
+                  setMode('signin');
+                }}
                 className="text-neutral-200 underline font-semibold"
               >
                 Sign In
@@ -286,7 +381,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             {onboardingStep === 1 && (
               <div className="space-y-3">
                 <h4 className="text-sm font-bold text-neutral-100">1. Enter Business Name</h4>
-                <p className="text-neutral-400">What name should appear on customer invoices and checkout pages?</p>
+                <p className="text-neutral-400">
+                  What name should appear on customer invoices and checkout pages?
+                </p>
                 <input
                   type="text"
                   required
@@ -307,7 +404,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             {onboardingStep === 2 && (
               <div className="space-y-3">
                 <h4 className="text-sm font-bold text-neutral-100">2. Select Business Category</h4>
-                <p className="text-neutral-400">Tailors default invoice line items and transaction reports.</p>
+                <p className="text-neutral-400">
+                  Tailors default invoice line items and transaction reports.
+                </p>
                 <select
                   value={bizCategory}
                   onChange={(e) => setBizCategory(e.target.value)}
@@ -315,7 +414,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 >
                   <option value="Infrastructure & SaaS">Infrastructure & Cloud SaaS</option>
                   <option value="E-Commerce & Digital Goods">E-Commerce & Retail</option>
-                  <option value="Consulting & Independent Agency">Independent Contractor / Agency</option>
+                  <option value="Consulting & Independent Agency">
+                    Independent Contractor / Agency
+                  </option>
                   <option value="Developer Platform">Web3 Protocol / Foundation</option>
                 </select>
                 <button
@@ -330,8 +431,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             {/* Step 3: Currency */}
             {onboardingStep === 3 && (
               <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">3. Configure Display Currency</h4>
-                <p className="text-neutral-400">Base reference currency for invoicing summaries.</p>
+                <h4 className="text-sm font-bold text-neutral-100">
+                  3. Configure Display Currency
+                </h4>
+                <p className="text-neutral-400">
+                  Base reference currency for invoicing summaries.
+                </p>
                 <div className="grid grid-cols-4 gap-2">
                   {(['USD', 'EUR', 'GBP', 'CAD'] as const).map((curr) => (
                     <button
@@ -359,8 +464,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             {/* Step 4: Token Selection */}
             {onboardingStep === 4 && (
               <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">4. Preferred Stablecoin Token</h4>
-                <p className="text-neutral-400">Default token preset for generated payment links.</p>
+                <h4 className="text-sm font-bold text-neutral-100">
+                  4. Preferred Stablecoin Token
+                </h4>
+                <p className="text-neutral-400">
+                  Default token preset for generated payment links.
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   {SUPPORTED_TOKENS.map((t) => (
                     <button
@@ -389,9 +498,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             {/* Step 5: Wallet Connect or Skip */}
             {onboardingStep === 5 && (
               <div className="space-y-4">
-                <h4 className="text-sm font-bold text-neutral-100">5. Connect Wallet (Optional)</h4>
+                <h4 className="text-sm font-bold text-neutral-100">
+                  5. Connect Wallet (Optional)
+                </h4>
                 <p className="text-neutral-400">
-                  Connect your Ethereum Sepolia wallet to receive direct payouts or skip for demo mode.
+                  Connect your Ethereum Sepolia wallet to receive direct payouts or skip for demo
+                  mode.
                 </p>
 
                 <div className="p-3 rounded bg-[#06110C] border border-[#171717] flex items-center justify-between">
@@ -411,9 +523,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
                 <button
                   onClick={handleFinishOnboarding}
-                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2"
+                  disabled={savingOnboarding}
+                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2 cursor-pointer"
                 >
-                  Complete Onboarding & Open Workspace
+                  {savingOnboarding
+                    ? 'Saving Merchant Account...'
+                    : 'Complete Onboarding & Open Workspace'}
                 </button>
               </div>
             )}
