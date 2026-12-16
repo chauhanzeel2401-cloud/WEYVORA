@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+:root {
+  --weyvora-charcoal: #171717;
+  --weyvora-forest: #06110C;
+  --weyvora-crimson: #A31C18;
+
+  /* Opacity derivations */
+  --weyvora-charcoal-90: rgba(23, 23, 23, 0.9);
+  --weyvora-charcoal-80: rgba(23, 23, 23, 0.8);
+  --weyvora-charcoal-60: rgba(23, 23, 23, 0.6);
+  --weyvora-charcoal-40: rgba(23, 23, 23, 0.4);
+  --weyvora-charcoal-20: rgba(23, 23, 23, 0.2);
+
+  --weyvora-forest-95: rgba(6, 17, 12, 0.95);
+  --weyvora-forest-85: rgba(6, 17, 12, 0.85);
+  --weyvora-forest-70: rgba(6, 17, 12, 0.7);
+  --weyvora-forest-50: rgba(6, 17, 12, 0.5);
+  --weyvora-forest-30: rgba(6, 17, 12, 0.3);
+  --weyvora-forest-15: rgba(6, 17, 12, 0.15);
+
+  --weyvora-crimson-90: rgba(163, 28, 24, 0.9);
+  --weyvora-crimson-75: rgba(163, 28, 24, 0.75);
+  --weyvora-crimson-50: rgba(163, 28, 24, 0.5);
+  --weyvora-crimson-25: rgba(163, 28, 24, 0.25);
+  --weyvora-crimson-12: rgba(163, 28, 24, 0.12);
+  --weyvora-crimson-06: rgba(163, 28, 24, 0.06);
+
+  /* High contrast tonal text derived strictly from palette */
+  --weyvora-text-primary: #ededed;
+  --weyvora-text-secondary: rgba(237, 237, 237, 0.72);
+  --weyvora-text-muted: rgba(237, 237, 237, 0.46);
+  --weyvora-border: rgba(23, 23, 23, 0.9);
+  --weyvora-border-subtle: rgba(163, 28, 24, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--weyvora-forest);
+  color: var(--weyvora-text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Tabular figures for numbers, currency, timestamps */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Atmospheric backgrounds using only Forest Green and Charcoal Black */
+.bg-atmospheric {
+  background-color: #06110C;
+  background-image: 
+    radial-gradient(ellipse 90% 60% at 50% -15%, rgba(23, 23, 23, 0.9) 0%, rgba(6, 17, 12, 0.95) 60%, #06110C 100%),
+    radial-gradient(ellipse 70% 50% at 85% 60%, rgba(163, 28, 24, 0.08) 0%, transparent 70%);
+}
+
+.bg-charcoal-surface {
+  background-color: #171717;
+}
+
+.bg-forest-surface {
+  background-color: #06110C;
+}
+
+.border-weyvora-charcoal {
+  border-color: rgba(23, 23, 23, 0.85);
+}
+
+.border-weyvora-forest {
+  border-color: rgba(6, 17, 12, 0.85);
+}
+
+.border-weyvora-crimson {
+  border-color: #A31C18;
+}
+
+/* Fine hairline borders using opacity */
+.border-subtle {
+  border: 1px solid rgba(237, 237, 237, 0.08);
+}
+
+.border-crimson-subtle {
+  border: 1px solid rgba(163, 28, 24, 0.35);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06110C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #171717;
+  border-radius: 3px;
+  border: 1px solid rgba(163, 28, 24, 0.2);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A31C18;
+}
+
+/* Focus indicator using crimson */
+:focus-visible {
+  outline: 2px solid #A31C18;
+  outline-offset: 2px;
+}

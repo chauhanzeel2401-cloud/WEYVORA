@@ -1,0 +1,15 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Set VITE_API_BASE_URL in Netlify Site Settings -> Environment Variables
+# to your publicly deployed Express backend URL (https://...) so API calls
+# route to the shared persistent ledger instead of static Netlify HTML.
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
