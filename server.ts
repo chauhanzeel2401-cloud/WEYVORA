@@ -67,11 +67,14 @@ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const ERC20_TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)').toLowerCase();
 
 function getAllowedCorsOrigins(): Set<string> {
-  const allowed = new Set<string>([
-    'https://weymora.netlify.app',
-  ]);
+  const allowed = new Set<string>();
 
-  const rawList = [process.env.ALLOWED_ORIGINS, process.env.CORS_ORIGIN, process.env.APP_URL]
+  const rawList = [
+    process.env.ALLOWED_ORIGINS,
+    process.env.CORS_ORIGIN,
+    process.env.APP_URL,
+    process.env.RENDER_EXTERNAL_URL,
+  ]
     .filter(Boolean)
     .join(',');
 
@@ -93,8 +96,7 @@ function isOriginAllowed(origin: string | undefined, allowList: Set<string>): bo
   if (!origin) return true;
   const clean = origin.trim().replace(/\/+$/, '');
   if (allowList.has(clean)) return true;
-  if (/^https:\/\/[a-z0-9-]+--weymora\.netlify\.app$/i.test(clean)) return true;
-  if (/^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(clean)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(clean)) return true;
   return false;
 }
 
@@ -1119,6 +1121,13 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
+  // Return JSON 404 for unmatched /api routes instead of falling through to SPA HTML
+  app.use('/api', (req: Request, res: Response) => {
+    res.status(404).json({
+      error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
   // Global JSON error handler for unexpected API exceptions
   app.use('/api', (err: unknown, req: Request, res: Response, _next: express.NextFunction) => {
     const message = err instanceof Error ? err.message : 'Unexpected server error';
@@ -1131,8 +1140,9 @@ async function startServer(): Promise<void> {
     }
   });
 
-  // Mount Vite middleware in development, or serve static dist in production
-  if (process.env.NODE_ENV !== 'production') {
+  // Mount Vite middleware in development, or serve static dist in production / Render
+  const isProduction = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

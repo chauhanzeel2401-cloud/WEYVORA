@@ -147,8 +147,8 @@ test('buildInvoicePaymentUrl builds deterministic shareable /pay/{invoiceId} URL
   assert.equal(buildInvoicePaymentPath('INV-2001'), '/pay/INV-2001');
   assert.equal(buildPaymentLinkPath('PLK-9501'), '/pay/link/PLK-9501');
   assert.equal(
-    buildInvoicePaymentUrl('INV-2001', 'https://weymora.netlify.app'),
-    'https://weymora.netlify.app/pay/INV-2001'
+    buildInvoicePaymentUrl('INV-2001', 'https://weyvora.onrender.com'),
+    'https://weyvora.onrender.com/pay/INV-2001'
   );
 });
 
@@ -166,11 +166,11 @@ import { normalizeApiBaseUrl, buildApiUrl } from '../config/api.ts';
 
 test('normalizeApiBaseUrl strips trailing slashes and blocks localhost in production', () => {
   assert.equal(
-    normalizeApiBaseUrl('https://api.weymora.app/', true),
-    'https://api.weymora.app'
+    normalizeApiBaseUrl('https://weyvora.onrender.com/', true),
+    'https://weyvora.onrender.com'
   );
   assert.equal(normalizeApiBaseUrl('http://localhost:3000', true), '');
   assert.equal(normalizeApiBaseUrl('http://127.0.0.1:3000', true), '');
-  assert.equal(buildApiUrl('https://api.weymora.app', '/api/invoices/INV-2001'), 'https://api.weymora.app/api/invoices/INV-2001');
+  assert.equal(buildApiUrl('https://weyvora.onrender.com', '/api/invoices/INV-2001'), 'https://weyvora.onrender.com/api/invoices/INV-2001');
   assert.equal(buildApiUrl('', '/api/invoices/INV-2001'), '/api/invoices/INV-2001');
 });
