@@ -4,11 +4,7 @@
  */
 
 import { ethers } from 'ethers';
-import type {
-  ModeBucket,
-  OnChainVerificationOutput,
-  WeyvoraDb,
-} from '../../database/models/ledgerTypes.ts';
+import type { OnChainVerificationOutput } from '../../database/models/ledgerTypes.ts';
 import {
   ERC20_TRANSFER_TOPIC,
   SEPOLIA_CONFIG,
@@ -158,12 +154,4 @@ export async function verifySepoliaTransactionOnChain(params: {
     confirmations: 0,
     reason: `Blockchain verification could not complete: ${lastError}`,
   };
-}
-
-export function isTxHashAlreadyUsed(db: WeyvoraDb, txHash: string): boolean {
-  const lower = txHash.toLowerCase();
-  const checkBucket = (b: ModeBucket) =>
-    b.transactions.some((tx) => tx.transactionHash.toLowerCase() === lower) ||
-    b.invoices.some((inv) => (inv.paymentHash || '').toLowerCase() === lower);
-  return checkBucket(db.sepolia) || checkBucket(db.demo);
 }

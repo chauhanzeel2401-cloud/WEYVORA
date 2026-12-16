@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { weyvoraStorage, SUPPORTED_TOKENS } from '../../services/storage.ts';
 import { weyvoraWallet } from '../../services/walletService.ts';
+import { signInWithGoogle } from '../../lib/firebase.ts';
 import { SupportedTokenSymbol } from '../../types/index.ts';
 import { WeyvoraOrbitMark } from '../brand/WeyvoraLogo.tsx';
 
@@ -32,6 +33,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Onboarding Wizard State (Steps 1 to 5)
   const [onboardingStep, setOnboardingStep] = useState(1);
@@ -43,13 +45,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
   if (!isOpen) return null;
 
+  const handleGoogleAuth = async () => {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Google authentication was cancelled or failed.'
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
       setError('Please fill in both email and password.');
       return;
     }
-    // Authenticate demo account
     onSuccess();
     onClose();
   };
@@ -113,7 +130,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                   : 'Register Merchant Account'}
               </h3>
               <p className="text-[11px] text-neutral-400 font-mono">
-                {mode === 'onboarding' ? 'CONFIGURE SETTLEMENT' : 'DEMO AUTHENTICATION'}
+                {mode === 'onboarding' ? 'CONFIGURE SETTLEMENT' : 'MERCHANT WORKSPACE ACCESS'}
               </p>
             </div>
           </div>
@@ -134,6 +151,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         {/* SIGN IN FORM */}
         {mode === 'signin' && (
           <form onSubmit={handleSignIn} className="mt-6 space-y-4 text-xs">
+            <button
+              type="button"
+              onClick={handleGoogleAuth}
+              disabled={googleLoading}
+              className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
+            >
+              {googleLoading ? 'Authenticating...' : 'Continue with Google'}
+            </button>
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[#06110C]" />
+              <span className="shrink mx-3 text-[10px] font-mono text-neutral-500 uppercase">
+                or preview workspace
+              </span>
+              <div className="flex-grow border-t border-[#06110C]" />
+            </div>
+
             <div>
               <label className="block text-neutral-300 font-semibold mb-1">Merchant Email</label>
               <input
@@ -167,24 +201,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               </div>
             </div>
 
-            {/* Quick Demo Access Button */}
             <div className="pt-2 space-y-2">
               <button
                 type="submit"
-                className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md"
+                className="w-full py-2.5 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18]/60 text-neutral-100 font-bold uppercase tracking-wider text-xs"
               >
-                Sign In to Workspace
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onSuccess();
-                  onClose();
-                }}
-                className="w-full py-2 rounded bg-[#06110C] border border-[#171717] text-neutral-300 hover:text-neutral-100 text-xs font-mono"
-              >
-                Instant Demo Access (Skip Login)
+                Open Demo Workspace
               </button>
             </div>
 

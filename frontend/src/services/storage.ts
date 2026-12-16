@@ -11,7 +11,6 @@ import type {
   PaymentRecord,
   RefundRecord,
   ActivityNotification,
-  InvoiceStatus,
 } from '../types/index.ts';
 import {
   SUPPORTED_TOKENS,
@@ -26,6 +25,7 @@ import {
   DEFAULT_NOTIFICATIONS,
 } from './defaultData.ts';
 import { apiUrl, getApiTargetDescription } from '../config/api.ts';
+import { authFetch, getOptionalIdToken, subscribeToAuthState } from '../lib/firebase.ts';
 
 export { SUPPORTED_TOKENS, SEPOLIA_CONFIG };
 
@@ -116,6 +116,7 @@ class WeyvoraStorageService {
   };
   private backendStatus: BackendConnectionStatus = 'connecting';
   private lastBackendError: string | null = null;
+  private authenticatedEmail: string | null = null;
 
   constructor() {
     this.initRealtimeSync();
@@ -144,6 +145,10 @@ class WeyvoraStorageService {
 
   public getLastBackendError(): string | null {
     return this.lastBackendError;
+  }
+
+  public getAuthenticatedEmail(): string | null {
+    return this.authenticatedEmail;
   }
 
   private markBackendConnected(): void {
@@ -197,8 +202,15 @@ class WeyvoraStorageService {
       }
     });
 
-    void this.syncFromServer('sepolia');
-    void this.syncFromServer('demo');
+    subscribeToAuthState((user) => {
+      this.authenticatedEmail = user?.email || null;
+      if (user) {
+        void this.syncFromServer('sepolia');
+        void this.syncFromServer('demo');
+      } else {
+        this.notify();
+      }
+    });
 
     if (typeof EventSource !== 'undefined') {
       try {
@@ -217,8 +229,6 @@ class WeyvoraStorageService {
           }
         };
         this.eventSource.onerror = () => {
-          // Close failing EventSource on static hosts or transient network loss
-          // instead of spamming reconnect loops every second.
           if (this.backendStatus === 'unreachable') {
             this.eventSource?.close();
           }
@@ -250,19 +260,31 @@ class WeyvoraStorageService {
     if (typeof window === 'undefined') return false;
     const targetMode = mode || this.getAppMode();
     if (this.syncInFlight[targetMode]) return false;
+
+    const token = await getOptionalIdToken();
+    if (!token) {
+      return false;
+    }
+
     this.syncInFlight[targetMode] = true;
     const startVersion = this.syncVersion[targetMode];
     const endpoint = apiUrl(`/api/state?mode=${targetMode}`);
 
     try {
       const response = await fetch(endpoint, {
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         cache: 'no-store',
       });
       const contentType = response.headers.get('content-type') || '';
+      if (response.status === 401) {
+        return false;
+      }
       if (!response.ok || !contentType.includes('application/json')) {
         this.markBackendUnreachable(
-          `Shared merchant ledger API (${getApiTargetDescription()}) returned HTTP ${response.status} (${contentType || 'unknown content-type'}). Set VITE_API_BASE_URL to your deployed backend URL.`
+          `Shared merchant API (${getApiTargetDescription()}) returned HTTP ${response.status}.`
         );
         return false;
       }
@@ -279,7 +301,7 @@ class WeyvoraStorageService {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Network error';
       this.markBackendUnreachable(
-        `Unable to connect to shared merchant ledger API (${getApiTargetDescription()}): ${msg}`
+        `Unable to reach the merchant API (${getApiTargetDescription()}): ${msg}`
       );
       return false;
     } finally {
@@ -294,9 +316,15 @@ class WeyvoraStorageService {
   ): Promise<void> {
     if (typeof window === 'undefined') return;
     try {
+      const token = await getOptionalIdToken();
+      if (!token) return;
       const res = await fetch(apiUrl(path), {
         method,
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(body),
       });
       if (res.ok) {
@@ -359,8 +387,7 @@ class WeyvoraStorageService {
   }
 
   /**
-   * Authoritative lookup for /pay/{invoiceId} directly from the shared backend database.
-   * Never substitutes localStorage or hardcoded demo invoice values.
+   * Authoritative lookup for /pay/{invoiceId} directly from the shared backend API.
    */
   public async lookupInvoiceForCheckout(
     invoiceId: string
@@ -380,7 +407,7 @@ class WeyvoraStorageService {
       const contentType = res.headers.get('content-type') || '';
 
       if (!contentType.includes('application/json')) {
-        const msg = `Unable to reach the shared merchant ledger API at ${getApiTargetDescription()} (received ${contentType || 'non-JSON'} HTTP ${res.status}). Configure VITE_API_BASE_URL to your deployed backend URL.`;
+        const msg = `Unable to reach the shared merchant API at ${getApiTargetDescription()} (HTTP ${res.status}).`;
         this.markBackendUnreachable(msg);
         return { status: 'backend_unavailable', message: msg };
       }
@@ -405,11 +432,11 @@ class WeyvoraStorageService {
       const errPayload = (await res.json()) as { error?: string };
       return {
         status: 'backend_unavailable',
-        message: errPayload.error || `Backend ledger returned HTTP ${res.status}.`,
+        message: errPayload.error || `Backend API returned HTTP ${res.status}.`,
       };
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : 'Network connection failed';
-      const msg = `Unable to reach the shared merchant ledger API (${getApiTargetDescription()}): ${reason}`;
+      const msg = `Unable to reach the shared merchant API (${getApiTargetDescription()}): ${reason}`;
       this.markBackendUnreachable(msg);
       return { status: 'backend_unavailable', message: msg };
     }
@@ -440,7 +467,7 @@ class WeyvoraStorageService {
       const contentType = res.headers.get('content-type') || '';
 
       if (!contentType.includes('application/json')) {
-        const msg = `Unable to reach the shared merchant ledger API at ${getApiTargetDescription()} (received ${contentType || 'non-JSON'} HTTP ${res.status}). Configure VITE_API_BASE_URL to your deployed backend URL.`;
+        const msg = `Unable to reach the shared merchant API at ${getApiTargetDescription()} (HTTP ${res.status}).`;
         this.markBackendUnreachable(msg);
         return { status: 'backend_unavailable', message: msg };
       }
@@ -464,11 +491,11 @@ class WeyvoraStorageService {
 
       return {
         status: 'backend_unavailable',
-        message: `Backend ledger returned HTTP ${res.status}.`,
+        message: `Backend API returned HTTP ${res.status}.`,
       };
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : 'Network connection failed';
-      const msg = `Unable to reach the shared merchant ledger API (${getApiTargetDescription()}): ${reason}`;
+      const msg = `Unable to reach the shared merchant API (${getApiTargetDescription()}): ${reason}`;
       this.markBackendUnreachable(msg);
       return { status: 'backend_unavailable', message: msg };
     }
@@ -482,7 +509,7 @@ class WeyvoraStorageService {
   }
 
   /**
-   * Awaits authoritative persistence in the shared backend database BEFORE returning
+   * Awaits authenticated persistence on the server BEFORE returning
    * the invoice so the generated /pay/{invoiceId} link resolves across devices.
    */
   public async createInvoiceAsync(
@@ -496,7 +523,7 @@ class WeyvoraStorageService {
         c.email.toLowerCase() === invoiceData.customerEmail.toLowerCase()
     );
 
-    const response = await fetch(apiUrl('/api/invoices'), {
+    const response = await authFetch(apiUrl('/api/invoices'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -518,7 +545,7 @@ class WeyvoraStorageService {
 
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      const msg = `Shared backend ledger API at ${getApiTargetDescription()} is unreachable (HTTP ${response.status}). Set VITE_API_BASE_URL to your deployed backend URL so invoices save to the shared database.`;
+      const msg = `Shared backend API at ${getApiTargetDescription()} is unreachable (HTTP ${response.status}).`;
       this.markBackendUnreachable(msg);
       throw new Error(msg);
     }
@@ -532,7 +559,7 @@ class WeyvoraStorageService {
     };
 
     if (!response.ok || !body.invoice) {
-      throw new Error(body.error || 'Failed to save invoice in shared database.');
+      throw new Error(body.error || 'Failed to save invoice.');
     }
 
     const savedInvoice = body.invoice;
@@ -603,14 +630,14 @@ class WeyvoraStorageService {
     const targetMode = payload.mode || (params.executionMode === 'blockchain' ? 'sepolia' : 'demo');
     this.syncVersion[targetMode] += 1;
 
-    const invoices = [...this.memoryState[targetMode].invoices];
-    const idx = invoices.findIndex((i) => i.id.toLowerCase() === payload.invoice!.id.toLowerCase());
+    const invoiceList = [...this.memoryState[targetMode].invoices];
+    const idx = invoiceList.findIndex((i) => i.id.toLowerCase() === payload.invoice!.id.toLowerCase());
     if (idx !== -1) {
-      invoices[idx] = payload.invoice;
+      invoiceList[idx] = payload.invoice;
     } else {
-      invoices.unshift(payload.invoice);
+      invoiceList.unshift(payload.invoice);
     }
-    this.memoryState[targetMode].invoices = invoices;
+    this.memoryState[targetMode].invoices = invoiceList;
 
     if (payload.transaction) {
       this.memoryState[targetMode].transactions = [
@@ -634,7 +661,7 @@ class WeyvoraStorageService {
   public async cancelInvoiceAsync(id: string, mode?: 'demo' | 'sepolia'): Promise<boolean> {
     const targetMode = mode || this.getAppMode();
     const profile = this.getProfile(targetMode);
-    const res = await fetch(apiUrl(`/api/invoices/${encodeURIComponent(id)}/status`), {
+    const res = await authFetch(apiUrl(`/api/invoices/${encodeURIComponent(id)}/status`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
@@ -674,16 +701,17 @@ class WeyvoraStorageService {
     mode?: 'demo' | 'sepolia'
   ): Promise<PaymentLink> {
     const targetMode = mode || this.getAppMode();
-    const response = await fetch(apiUrl('/api/payment-links'), {
+    const response = await authFetch(apiUrl('/api/payment-links'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ mode: targetMode, paymentLink: linkData }),
     });
     const contentType = response.headers.get('content-type') || '';
     if (!response.ok || !contentType.includes('application/json')) {
-      throw new Error(
-        `Shared backend ledger API at ${getApiTargetDescription()} is unreachable. Failed to save payment link.`
-      );
+      const errBody = contentType.includes('application/json')
+        ? ((await response.json()) as { error?: string })
+        : null;
+      throw new Error(errBody?.error || 'Failed to save payment link.');
     }
     const saved = (await response.json()) as PaymentLink;
     this.syncVersion[targetMode] += 1;
@@ -734,7 +762,7 @@ class WeyvoraStorageService {
     if (!contentType.includes('application/json')) {
       return {
         ok: false,
-        error: `Shared backend ledger API (${getApiTargetDescription()}) is unreachable.`,
+        error: `Shared backend API (${getApiTargetDescription()}) is unreachable.`,
       };
     }
     const payload = (await response.json()) as PaymentRecord & { error?: string };
@@ -773,7 +801,7 @@ class WeyvoraStorageService {
     this.syncVersion[targetMode] += 1;
     payment.refundedAmount = alreadyRefunded + amount;
 
-    const refunds = this.memoryState[targetMode].refunds;
+    const refundList = this.memoryState[targetMode].refunds;
     const hash =
       confirmedTxHash ||
       (mode === 'demo'
@@ -781,7 +809,7 @@ class WeyvoraStorageService {
         : undefined);
 
     const newRefund: RefundRecord = {
-      id: `REF-${targetMode === 'sepolia' ? 'SEP-' : ''}${refunds.length + 501}`,
+      id: `REF-${targetMode === 'sepolia' ? 'SEP-' : ''}${refundList.length + 501}`,
       paymentId: payment.id,
       invoiceId: payment.invoiceId,
       amount,
@@ -794,7 +822,7 @@ class WeyvoraStorageService {
       completedAt: new Date().toISOString(),
     };
 
-    refunds.unshift(newRefund);
+    refundList.unshift(newRefund);
     this.addNotification(
       {
         title: 'Refund Executed',

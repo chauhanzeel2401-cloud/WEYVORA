@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { Request, Response } from 'express';
-import { DB_PATH, loadDb } from './database/schema/ledgerStore.ts';
 import { getAllowedCorsOrigins } from './src/config/cors.ts';
 import {
   apiErrorHandler,
@@ -25,7 +25,6 @@ const FRONTEND_DIST_DIR = path.resolve(FRONTEND_DIR, 'dist');
 async function startServer(): Promise<void> {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
-  const db = loadDb();
   const allowedOrigins = getAllowedCorsOrigins();
 
   app.set('trust proxy', 1);
@@ -34,7 +33,7 @@ async function startServer(): Promise<void> {
   // CORS, cache-control, and diagnostic logging for /api routes
   app.use('/api', createApiCorsAndLoggingMiddleware(allowedOrigins));
   startSseHeartbeat();
-  app.use('/api', createApiRouter(db, allowedOrigins));
+  app.use('/api', createApiRouter(allowedOrigins));
   app.use('/api', apiNotFoundHandler);
   app.use('/api', apiErrorHandler);
 
@@ -58,7 +57,7 @@ async function startServer(): Promise<void> {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(
-      `[WEYVORA] Server listening on http://0.0.0.0:${port} | DB=${DB_PATH} | CORS=[${Array.from(allowedOrigins).join(', ')}]`
+      `[WEYVORA] Server listening on http://0.0.0.0:${port} | DB=PostgreSQL | CORS=[${Array.from(allowedOrigins).join(', ')}]`
     );
   });
 }

@@ -9,8 +9,9 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "noEmit": true,
     "strict": false
   },
-  "include": ["server.ts", "src/**/*.ts", "database/**/*.ts"]
+  "include": ["server.ts", "src/**/*.ts", "database/**/*.ts", "../src/db/**/*.ts"]
 }

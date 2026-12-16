@@ -20,20 +20,25 @@ Ethereum-powered stablecoin payment infrastructure for businesses, organized int
 │   ├── tsconfig.json
 │   └── vite.config.ts
 │
-├── backend/                   # Node.js + Express REST API, SSE sync, and Sepolia verification
+├── backend/                   # Node.js + Express REST API, SSE sync, Firebase Auth & Sepolia verification
 │   ├── database/
-│   │   ├── migrations/        # Initial Demo & empty Sepolia ledger seed builders
+│   │   ├── migrations/        # Initial Demo & empty Sepolia seed builders
 │   │   ├── models/            # Ledger entity & database TypeScript interfaces
-│   │   └── schema/            # Atomic JSON ledger store and ID allocators
+│   │   └── schema/            # Drizzle PostgreSQL repository (queries & transactions)
 │   ├── src/
-│   │   ├── config/            # Blockchain network/token config and CORS rules
+│   │   ├── config/            # Blockchain network/token config, CORS, and Firebase Admin
 │   │   ├── controllers/       # Route handlers (invoices, payments, refunds, health/state)
-│   │   ├── middleware/        # CORS, cache-control, diagnostic logging, and JSON error handling
+│   │   ├── middleware/        # Firebase Auth, CORS, diagnostic logging, and JSON error handling
 │   │   ├── routes/            # Express API router (`/api/*`)
 │   │   └── services/          # Ethereum Sepolia RPC verifier and SSE event broadcasting
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── server.ts
+│
+├── src/db/                    # Root Drizzle PostgreSQL schema, Pool client, and Drizzle Kit config
+│   ├── drizzle.config.ts
+│   ├── index.ts
+│   └── schema.ts
 │
 ├── smart-contracts/           # Solidity smart-contract source tier
 │   ├── contracts/
@@ -58,13 +63,9 @@ npm run dev
 - Run TypeScript checks across both tiers: `npm run lint`
 - Build the frontend bundle: `npm run build`
 
-## Render Deployment
-
-Deploy from the repository root as a **Render Web Service**:
+## Deployment
 
 - **Build Command:** `npm install && npm run build`
 - **Start Command:** `npm start`
-- **Environment Variables:**
-  - `NODE_ENV=production` (set automatically by Render)
-  - `WEYVORA_DB_PATH=/var/data/weyvora-db.json` (recommended when attaching a Render Persistent Disk)
-  - Leave `VITE_API_BASE_URL` unset so frontend and `/api/*` operate on the same Render origin.
+- **Database Environment Variables:** `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` (and `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` for Drizzle schema pushes).
+- Leave `VITE_API_BASE_URL` empty when serving frontend and `/api/*` from the same web service.

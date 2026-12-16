@@ -28,6 +28,7 @@ import {
 import { WeyvoraLogo, WeyvoraOrbitMark } from '../brand/WeyvoraLogo.tsx';
 import { weyvoraStorage } from '../../services/storage.ts';
 import { weyvoraWallet, WalletState } from '../../services/walletService.ts';
+import { logOut, signInWithGoogle } from '../../lib/firebase.ts';
 import { truncateHash } from '../../utils/currency.ts';
 import { ActivityNotification } from '../../types/index.ts';
 
@@ -53,6 +54,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [authEmail, setAuthEmail] = useState<string | null>(
+    weyvoraStorage.getAuthenticatedEmail()
+  );
+
+  React.useEffect(() => {
+    setAuthEmail(weyvoraStorage.getAuthenticatedEmail());
+    return weyvoraStorage.subscribe(() => {
+      setAuthEmail(weyvoraStorage.getAuthenticatedEmail());
+    });
+  }, []);
 
   const profile = weyvoraStorage.getProfile();
   const notifications = weyvoraStorage.getNotifications();
@@ -230,6 +241,28 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               />
               <span>{appMode === 'sepolia' ? 'Ethereum Sepolia' : 'Demo Simulator'}</span>
             </div>
+
+            {/* Google Merchant Sign-In / Session Button */}
+            <button
+              onClick={() => {
+                if (authEmail) {
+                  void logOut();
+                } else {
+                  void signInWithGoogle();
+                }
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium flex items-center gap-1.5 transition-colors border ${
+                authEmail
+                  ? 'bg-[#06110C] border-[#171717] text-neutral-300 hover:border-neutral-700'
+                  : 'bg-[#A31C18] border-[#A31C18] text-neutral-100 hover:bg-[#A31C18]/90'
+              }`}
+              title={authEmail ? `Signed in as ${authEmail} (click to sign out)` : 'Sign in with Google to sync workspace'}
+            >
+              <Shield size={13} />
+              <span className="max-w-[140px] truncate">
+                {authEmail ? authEmail : 'Sign In'}
+              </span>
+            </button>
 
             {/* Wallet Connect Button */}
             <button
