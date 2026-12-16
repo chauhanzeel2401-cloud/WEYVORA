@@ -1,9 +1,4 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-export const WEYVORA_GATEWAY_CONTRACT_SOURCE = `// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
 /**
@@ -21,7 +16,7 @@ interface IERC20 {
 
 contract WeyvoraPaymentGateway {
     address public immutable owner;
-    
+
     enum PaymentStatus { Unpaid, Pending, Confirmed, Refunded }
 
     struct InvoiceRecord {
@@ -98,7 +93,7 @@ contract WeyvoraPaymentGateway {
     /**
      * @notice Execute stablecoin settlement for a registered invoice
      */
-    function settleInvoice(bytes32 invoiceHash) external nonReentrant {
+    function settleInvoice(bytes32 invoiceHash) external payable nonReentrant {
         InvoiceRecord storage inv = invoices[invoiceHash];
         require(inv.merchant != address(0), "Invoice does not exist");
         require(inv.status == PaymentStatus.Unpaid, "Invoice already settled or invalid status");
@@ -154,17 +149,3 @@ contract WeyvoraPaymentGateway {
         emit RefundIssued(invoiceHash, inv.payer, refundAmount, reason);
     }
 }
-`;
-
-export const WEYVORA_CONTRACT_ABI = [
-  "event InvoiceRegistered(bytes32 indexed invoiceHash, address indexed merchant, address token, uint256 amount)",
-  "event PaymentSettled(bytes32 indexed invoiceHash, address indexed payer, address indexed merchant, uint256 amount, uint256 timestamp)",
-  "event RefundIssued(bytes32 indexed invoiceHash, address indexed recipient, uint256 amount, string reason)",
-  "function registerInvoice(bytes32 invoiceHash, address merchant, address tokenAddress, uint256 amount) external",
-  "function settleInvoice(bytes32 invoiceHash) external payable",
-  "function refundPayment(bytes32 invoiceHash, uint256 refundAmount, string calldata reason) external",
-  "function invoices(bytes32 invoiceHash) external view returns (bytes32 invoiceHash, address merchant, address tokenAddress, uint256 amount, uint8 status, uint256 paidTimestamp, address payer, uint256 refundedAmount)"
-];
-
-// Official / Recommended Sepolia Testnet Contract
-export const DEFAULT_SEPOLIA_PAYMENT_GATEWAY_ADDRESS = '0x83B38B74431e779aF3210b37C63c467B92A27F11';
