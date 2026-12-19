@@ -11,10 +11,10 @@ import { ensureModeSeeded } from '../schema/ledgerStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const INITIAL_SCHEMA_SQL_PATH = path.resolve(
-  __dirname,
-  '../../../drizzle/0000_initial_schema.sql'
-);
+const MIGRATION_SQL_PATHS = [
+  path.resolve(__dirname, '../../../drizzle/0000_initial_schema.sql'),
+  path.resolve(__dirname, '../../../drizzle/0001_multi_stablecoin_registry.sql'),
+];
 
 const REQUIRED_COLUMNS: Record<string, string[]> = {
   users: ['id', 'uid', 'email', 'created_at'],
@@ -28,6 +28,11 @@ const REQUIRED_COLUMNS: Record<string, string[]> = {
     'display_currency',
     'preferred_token',
     'settlement_address',
+    'accepted_chain_ids_json',
+    'accepted_token_ids_json',
+    'custom_tokens_json',
+    'default_chain_id',
+    'default_token_id',
     'testnet_mode',
     'created_at',
   ],
@@ -56,6 +61,10 @@ const REQUIRED_COLUMNS: Record<string, string[]> = {
     'amount',
     'token_symbol',
     'token_address',
+    'token_id',
+    'token_decimals',
+    'token_verification_status',
+    'accepted_token_ids_json',
     'chain_id',
     'network',
     'status',
@@ -221,11 +230,13 @@ export async function initializeDatabase(options?: {
         `[WEYVORA DB] Missing schema objects detected (tables=[${before.missingTables.join(', ') || 'none'}], columns=[${before.missingColumns.map((c) => `${c.table}.${c.column}`).join(', ') || 'none'}]). Applying idempotent migration...`
       );
 
-      const migrationSql = await fs.readFile(INITIAL_SCHEMA_SQL_PATH, 'utf8');
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query(migrationSql);
+        for (const sqlPath of MIGRATION_SQL_PATHS) {
+          const migrationSql = await fs.readFile(sqlPath, 'utf8');
+          await client.query(migrationSql);
+        }
         await client.query('COMMIT');
       } catch (err) {
         await client.query('ROLLBACK').catch(() => undefined);

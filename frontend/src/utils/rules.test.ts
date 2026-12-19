@@ -257,3 +257,291 @@ test('prepareSepoliaPaymentParams builds valid ERC-20 USDT and native ETH payloa
   assert.equal(nativePrepared.recipientAddress, expectedChecksum);
   assert.equal(nativePrepared.valueWei, 50000000000000000n);
 });
+
+import {
+  VERIFIED_TOKEN_REGISTRY,
+  findRegistryTokenByAddress,
+  findRegistryTokenById,
+  findTokensBySymbolOnChain,
+  getNetworkByChainId,
+  matchWalletBalancesToInvoice,
+  safeParseTokenUnits,
+  type DetectedTokenBalance,
+} from '../config/tokenRegistry.ts';
+import { formatDetectedBalance, readOnChainTokenBalances } from '../services/walletService.ts';
+import { weyvoraVerification } from '../services/verificationService.ts';
+
+test('getNetworkByChainId resolves Sepolia and Mainnet and rejects unknown chain IDs', () => {
+  const sepolia = getNetworkByChainId(11155111);
+  assert.ok(sepolia);
+  assert.equal(sepolia.shortName, 'Sepolia');
+  assert.equal(sepolia.isTestnet, true);
+  assert.equal(sepolia.chainIdHex, '0xaa36a7');
+
+  const mainnet = getNetworkByChainId(1);
+  assert.ok(mainnet);
+  assert.equal(mainnet.shortName, 'Mainnet');
+  assert.equal(mainnet.isTestnet, false);
+  assert.equal(mainnet.chainIdHex, '0x1');
+
+  assert.equal(getNetworkByChainId(999999), null);
+  assert.equal(getNetworkByChainId(null), null);
+});
+
+test('verified token registry strictly separates contracts by (chainId, address) across USDT and USDC deployments', () => {
+  const sepoliaUsdtTether = findRegistryTokenByAddress(
+    11155111,
+    '0xd077a400968890eacc75cdc901f0356c943e4fdb'
+  );
+  const sepoliaUsdtAave = findRegistryTokenByAddress(
+    11155111,
+    '0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0'
+  );
+  const mainnetUsdt = findRegistryTokenByAddress(
+    1,
+    '0xdAC17F958D2ee523a2206206994597C13D831ec7'
+  );
+
+  assert.ok(sepoliaUsdtTether);
+  assert.ok(sepoliaUsdtAave);
+  assert.ok(mainnetUsdt);
+
+  assert.equal(sepoliaUsdtTether.id, 'sepolia:usdt-tether');
+  assert.equal(sepoliaUsdtTether.onChainSymbol, 'USD₮');
+  assert.equal(sepoliaUsdtTether.verificationStatus, 'testnet_approved');
+  assert.equal(sepoliaUsdtTether.decimals, 6);
+
+  assert.equal(sepoliaUsdtAave.id, 'sepolia:usdt-aave');
+  assert.equal(sepoliaUsdtAave.verificationStatus, 'approved_mock');
+  assert.equal(sepoliaUsdtAave.decimals, 6);
+
+  assert.equal(mainnetUsdt.id, 'mainnet:usdt-official');
+  assert.equal(mainnetUsdt.verificationStatus, 'official_mainnet');
+  assert.equal(mainnetUsdt.decimals, 6);
+
+  // Never cross-match a Mainnet contract onto Sepolia or vice versa
+  assert.equal(findRegistryTokenByAddress(11155111, mainnetUsdt.contractAddress), null);
+  assert.equal(findRegistryTokenByAddress(1, sepoliaUsdtTether.contractAddress), null);
+
+  // Distinct USDC deployments
+  const sepoliaUsdc = findRegistryTokenById('sepolia:usdc-circle');
+  const mainnetUsdc = findRegistryTokenById('mainnet:usdc-official');
+  assert.ok(sepoliaUsdc && mainnetUsdc);
+  assert.notEqual(sepoliaUsdc.contractAddress.toLowerCase(), mainnetUsdc.contractAddress.toLowerCase());
+  assert.equal(sepoliaUsdc.decimals, 6);
+  assert.equal(mainnetUsdc.decimals, 6);
+
+  // DAI & native ETH use 18 decimals
+  assert.equal(findRegistryTokenById('sepolia:dai-aave')?.decimals, 18);
+  assert.equal(findRegistryTokenById('mainnet:dai-official')?.decimals, 18);
+  assert.equal(findRegistryTokenById('sepolia:eth-native')?.decimals, 18);
+  assert.equal(findRegistryTokenById('mainnet:eth-native')?.decimals, 18);
+
+  // Both Sepolia USDT contracts are listed under symbol lookup
+  const sepoliaUsdtList = findTokensBySymbolOnChain(11155111, 'USDT');
+  assert.equal(sepoliaUsdtList.length, 2);
+});
+
+test('safeParseTokenUnits handles 6 and 18 decimals and rejects invalid amounts', () => {
+  assert.equal(safeParseTokenUnits(1100, 6), 1100000000n);
+  assert.equal(safeParseTokenUnits('12.345678', 6), 12345678n);
+  assert.equal(safeParseTokenUnits('1.5', 18), 1500000000000000000n);
+  assert.equal(safeParseTokenUnits(1e-7, 18), 100000000000n);
+  assert.equal(safeParseTokenUnits(0, 6), null);
+  assert.equal(safeParseTokenUnits(-5, 6), null);
+  assert.equal(safeParseTokenUnits('abc', 6), null);
+  assert.equal(formatDetectedBalance(1100500000n, 6), '1100.5');
+});
+
+test('readOnChainTokenBalances decodes real ERC-20 balanceOf and native getBalance responses and handles RPC errors', async () => {
+  const wallet = '0x71C94829fabc77b820D328904728f321A8929112';
+  const iface = new ethers.Interface(ERC20_TRANSFER_ABI);
+  const tetherAddr = '0xd077a400968890eacc75cdc901f0356c943e4fdb';
+  const aaveUsdtAddr = '0xaa8e23fb1079ea71e0a56f48a2aa51851d8433d0';
+  const usdcAddr = '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238';
+
+  const stubProvider = {
+    async getBalance(address: string) {
+      assert.equal(address, wallet);
+      return ethers.parseEther('0.42');
+    },
+    async call(tx: { to?: string; data?: string }) {
+      const to = (tx.to || '').toLowerCase();
+      assert.ok(tx.data?.startsWith(iface.getFunction('balanceOf')!.selector));
+      if (to === tetherAddr) {
+        return iface.encodeFunctionResult('balanceOf', [1100_000000n]);
+      }
+      if (to === aaveUsdtAddr) {
+        return iface.encodeFunctionResult('balanceOf', [0n]);
+      }
+      if (to === usdcAddr) {
+        throw new Error('RPC timeout');
+      }
+      return iface.encodeFunctionResult('balanceOf', [50n * 10n ** 18n]);
+    },
+  } as unknown as ethers.Provider;
+
+  const balances = await readOnChainTokenBalances(stubProvider, wallet, 11155111);
+  const tetherBal = balances.find((b) => b.token.id === 'sepolia:usdt-tether')!;
+  const aaveBal = balances.find((b) => b.token.id === 'sepolia:usdt-aave')!;
+  const usdcBal = balances.find((b) => b.token.id === 'sepolia:usdc-circle')!;
+  const daiBal = balances.find((b) => b.token.id === 'sepolia:dai-aave')!;
+  const ethBal = balances.find((b) => b.token.id === 'sepolia:eth-native')!;
+
+  assert.equal(tetherBal.rawBalance, 1100_000000n);
+  assert.equal(tetherBal.formattedBalance, '1100');
+  assert.equal(tetherBal.hasBalance, true);
+  assert.equal(tetherBal.error, null);
+
+  assert.equal(aaveBal.rawBalance, 0n);
+  assert.equal(aaveBal.hasBalance, false);
+
+  assert.equal(usdcBal.formattedBalance, '—');
+  assert.match(usdcBal.error || '', /RPC timeout/);
+
+  assert.equal(daiBal.formattedBalance, '50');
+  assert.equal(ethBal.formattedBalance, '0.42');
+
+  await assert.rejects(
+    () => readOnChainTokenBalances(stubProvider, '0x71C94829FAbC77B820D328904728f321A8929112', 11155111),
+    /invalid EIP-55 checksum/i
+  );
+});
+
+test('matchWalletBalancesToInvoice detects wrong network, same-symbol USDT conflict, shortfall, and accepted alternatives', () => {
+  const sepoliaUsdtTether = findRegistryTokenById('sepolia:usdt-tether')!;
+  const sepoliaUsdtAave = findRegistryTokenById('sepolia:usdt-aave')!;
+  const sepoliaUsdc = findRegistryTokenById('sepolia:usdc-circle')!;
+
+  const walletBalances: DetectedTokenBalance[] = [
+    {
+      token: sepoliaUsdtTether,
+      rawBalance: 1100_000000n,
+      formattedBalance: '1100',
+      hasBalance: true,
+    },
+    {
+      token: sepoliaUsdtAave,
+      rawBalance: 25_000000n,
+      formattedBalance: '25',
+      hasBalance: true,
+    },
+    {
+      token: sepoliaUsdc,
+      rawBalance: 500_000000n,
+      formattedBalance: '500',
+      hasBalance: true,
+    },
+  ];
+
+  // Invoice requests Aave Mock USDT (100), customer holds 25 Aave Mock USDT & 1,100 Tether USD₮
+  const conflictMatch = matchWalletBalancesToInvoice(
+    {
+      chainId: 11155111,
+      tokenSymbol: 'USDT',
+      tokenAddress: sepoliaUsdtAave.contractAddress,
+      tokenDecimals: 6,
+      tokenId: sepoliaUsdtAave.id,
+      acceptedTokenIds: [sepoliaUsdtAave.id],
+      amount: 100,
+    },
+    1, // wrong wallet network (Mainnet instead of Sepolia)
+    walletBalances
+  );
+
+  assert.equal(conflictMatch.isWrongNetwork, true);
+  assert.equal(conflictMatch.hasSufficientPrimaryBalance, false);
+  assert.equal(conflictMatch.shortfallFormatted, '75.0');
+  assert.equal(conflictMatch.sameSymbolConflicts.length, 1);
+  assert.equal(conflictMatch.sameSymbolConflicts[0].token.id, 'sepolia:usdt-tether');
+  assert.equal(conflictMatch.acceptedAlternativesWithBalance.length, 0);
+  assert.equal(conflictMatch.unacceptedWithBalance.length, 2);
+
+  // When merchant explicitly accepts Sepolia USD₮ as an alternative on the invoice
+  const acceptedAltMatch = matchWalletBalancesToInvoice(
+    {
+      chainId: 11155111,
+      tokenSymbol: 'USDT',
+      tokenAddress: sepoliaUsdtAave.contractAddress,
+      tokenDecimals: 6,
+      tokenId: sepoliaUsdtAave.id,
+      acceptedTokenIds: [sepoliaUsdtAave.id, sepoliaUsdtTether.id],
+      amount: 100,
+    },
+    11155111,
+    walletBalances
+  );
+
+  assert.equal(acceptedAltMatch.isWrongNetwork, false);
+  assert.equal(acceptedAltMatch.acceptedAlternativesWithBalance.length, 1);
+  assert.equal(acceptedAltMatch.acceptedAlternativesWithBalance[0].token.id, 'sepolia:usdt-tether');
+});
+
+test('prepareSepoliaPaymentParams encodes distinct transfer calldata for both Sepolia USDT contracts', () => {
+  const recipient = '0x71C94829fabc77b820D328904728f321A8929112';
+  const tether = findRegistryTokenById('sepolia:usdt-tether')!;
+  const aave = findRegistryTokenById('sepolia:usdt-aave')!;
+
+  const prepTether = prepareSepoliaPaymentParams(recipient, '1100', tether.contractAddress, tether.decimals);
+  const prepAave = prepareSepoliaPaymentParams(recipient, '1100', aave.contractAddress, aave.decimals);
+
+  assert.equal(prepTether.ok && prepTether.kind === 'erc20', true);
+  assert.equal(prepAave.ok && prepAave.kind === 'erc20', true);
+  if (prepTether.ok && prepTether.kind === 'erc20' && prepAave.ok && prepAave.kind === 'erc20') {
+    assert.notEqual(prepTether.tokenAddress.toLowerCase(), prepAave.tokenAddress.toLowerCase());
+    assert.equal(prepTether.units, 1100_000000n);
+    assert.equal(prepAave.units, 1100_000000n);
+  }
+
+  // Reject malformed token contract address
+  const badContract = prepareSepoliaPaymentParams(recipient, '10', '0xnotacontract', 6);
+  assert.equal(badContract.ok, false);
+});
+
+test('verifyPayment rejects malformed hashes, unsupported chains, and invalid recipient addresses without mutating state', async () => {
+  const badHash = await weyvoraVerification.verifyPayment({
+    transactionHash: '0x1234',
+    expectedRecipient: '0x71C94829fabc77b820D328904728f321A8929112',
+    expectedAmount: 10,
+    expectedTokenAddress: '0xd077A400968890Eacc75cdc901F0356c943e4fDb',
+    expectedChainId: 11155111,
+    expectedDecimals: 6,
+    mode: 'blockchain',
+  });
+  assert.equal(badHash.verified, false);
+  assert.equal(badHash.status, 'failed');
+
+  const validFakeHash = `0x${'a'.repeat(64)}`;
+  const unsupportedChain = await weyvoraVerification.verifyPayment({
+    transactionHash: validFakeHash,
+    expectedRecipient: '0x71C94829fabc77b820D328904728f321A8929112',
+    expectedAmount: 10,
+    expectedTokenAddress: '0xd077A400968890Eacc75cdc901F0356c943e4fDb',
+    expectedChainId: 777777,
+    expectedDecimals: 6,
+    mode: 'blockchain',
+  });
+  assert.equal(unsupportedChain.verified, false);
+  assert.match(unsupportedChain.reason || '', /Unsupported blockchain network/i);
+
+  const badChecksumRecipient = await weyvoraVerification.verifyPayment({
+    transactionHash: validFakeHash,
+    expectedRecipient: '0x71C94829FAbC77B820D328904728f321A8929112',
+    expectedAmount: 10,
+    expectedTokenAddress: '0xd077A400968890Eacc75cdc901F0356c943e4fDb',
+    expectedChainId: 11155111,
+    expectedDecimals: 6,
+    mode: 'blockchain',
+  });
+  assert.equal(badChecksumRecipient.verified, false);
+  assert.match(badChecksumRecipient.reason || '', /invalid EIP-55 checksum/i);
+
+  // Confirm all registry entries have valid addresses
+  for (const token of VERIFIED_TOKEN_REGISTRY) {
+    const check = validateAndNormalizeAddress(token.contractAddress, token.displayName, {
+      allowZero: token.tokenType === 'native',
+    });
+    assert.equal(check.valid, true, `${token.id} must have a valid address`);
+  }
+});
+

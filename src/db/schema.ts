@@ -23,6 +23,23 @@ export interface StoredInvoiceLineItem {
   total: number;
 }
 
+export interface StoredCustomToken {
+  id: string;
+  chainId: number;
+  networkName: string;
+  symbol: string;
+  onChainSymbol?: string;
+  displayName: string;
+  contractAddress: string;
+  decimals: number;
+  tokenType: 'native' | 'erc20';
+  verificationStatus: 'custom_verified';
+  paymentSupported: boolean;
+  isTestnet: boolean;
+  isCustom?: boolean;
+  notes?: string;
+}
+
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   uid: text('uid').notNull().unique(),
@@ -42,6 +59,26 @@ export const merchantProfiles = pgTable(
     displayCurrency: text('display_currency').notNull(),
     preferredToken: text('preferred_token').notNull(),
     settlementAddress: text('settlement_address').notNull(),
+    acceptedChainIdsJson: jsonb('accepted_chain_ids_json')
+      .$type<number[]>()
+      .notNull()
+      .default([11155111]),
+    acceptedTokenIdsJson: jsonb('accepted_token_ids_json')
+      .$type<string[]>()
+      .notNull()
+      .default([
+        'sepolia:usdt-tether',
+        'sepolia:usdt-aave',
+        'sepolia:usdc-circle',
+        'sepolia:dai-aave',
+        'sepolia:eth-native',
+      ]),
+    customTokensJson: jsonb('custom_tokens_json')
+      .$type<StoredCustomToken[]>()
+      .notNull()
+      .default([]),
+    defaultChainId: integer('default_chain_id').notNull().default(11155111),
+    defaultTokenId: text('default_token_id').notNull().default('sepolia:usdc-circle'),
     testnetMode: boolean('testnet_mode').notNull(),
     createdAt: text('created_at').notNull(),
   },
@@ -87,6 +124,13 @@ export const invoices = pgTable(
     amount: doublePrecision('amount').notNull(),
     tokenSymbol: text('token_symbol').notNull(),
     tokenAddress: text('token_address').notNull(),
+    tokenId: text('token_id'),
+    tokenDecimals: integer('token_decimals'),
+    tokenVerificationStatus: text('token_verification_status'),
+    acceptedTokenIdsJson: jsonb('accepted_token_ids_json')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     chainId: integer('chain_id'),
     network: text('network'),
     status: text('status').notNull(),

@@ -524,6 +524,44 @@ class WeyvoraStorageService {
     return payload;
   }
 
+  public async verifyCustomTokenAsync(
+    chainId: number,
+    contractAddress: string
+  ): Promise<{
+    verified: true;
+    alreadyInRegistry: boolean;
+    token: import('../config/tokenRegistry.ts').RegistryToken;
+  }> {
+    const response = await authFetch(apiUrl('/api/tokens/verify'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ chainId, contractAddress }),
+    });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        `Shared backend API at ${getApiTargetDescription()} is unreachable (HTTP ${response.status}).`
+      );
+    }
+    const payload = (await response.json()) as {
+      verified?: boolean;
+      alreadyInRegistry?: boolean;
+      token?: import('../config/tokenRegistry.ts').RegistryToken;
+      error?: string;
+    };
+    if (!response.ok || !payload.verified || !payload.token) {
+      throw new Error(payload.error || 'Failed to verify ERC-20 token contract on-chain.');
+    }
+    return {
+      verified: true,
+      alreadyInRegistry: Boolean(payload.alreadyInRegistry),
+      token: payload.token,
+    };
+  }
+
   public updateProfile(
     updates: Partial<BusinessProfile>,
     mode?: 'demo' | 'sepolia'
@@ -765,6 +803,8 @@ class WeyvoraStorageService {
       transactionHash: string;
       payerAddress: string;
       executionMode: 'demo' | 'blockchain';
+      selectedTokenId?: string;
+      selectedTokenAddress?: string;
     }
   ): Promise<SettleInvoiceResponse> {
     const response = await fetch(apiUrl(`/api/invoices/${encodeURIComponent(invoiceId)}/pay`), {

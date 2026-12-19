@@ -5,28 +5,51 @@
 
 import { ethers } from 'ethers';
 import type { OnChainVerificationOutput } from '../../database/models/ledgerTypes.ts';
+import { validateAndNormalizeAddress } from '../config/blockchain.ts';
 import {
   ERC20_TRANSFER_TOPIC,
-  SEPOLIA_CONFIG,
-  SEPOLIA_RPC_URLS,
   ZERO_ADDRESS,
-  validateAndNormalizeAddress,
-} from '../config/blockchain.ts';
+  getNetworkByChainId,
+  safeParseTokenUnits,
+} from '../config/tokenRegistry.ts';
 
-export async function verifySepoliaTransactionOnChain(params: {
+export interface EvmVerificationParams {
   transactionHash: string;
+  expectedChainId: number;
   expectedRecipient: string;
   expectedAmount: number;
   expectedTokenAddress: string;
   expectedDecimals: number;
-}): Promise<OnChainVerificationOutput> {
+}
+
+/**
+ * Authoritative multi-network EVM transaction verification:
+ * - Verifies RPC network chainId matches expectedChainId
+ * - Verifies receipt mined & succeeded (status === 1)
+ * - For native ETH: checks tx.to matches recipient and tx.value >= expectedUnits
+ * - For ERC-20: checks Transfer(from, to, value) logs emitted ONLY by the exact expectedTokenAddress
+ */
+export async function verifyEvmTransactionOnChain(
+  params: EvmVerificationParams
+): Promise<OnChainVerificationOutput> {
   const {
     transactionHash,
+    expectedChainId,
     expectedRecipient,
     expectedAmount,
     expectedTokenAddress,
     expectedDecimals,
   } = params;
+
+  const network = getNetworkByChainId(expectedChainId);
+  if (!network) {
+    return {
+      verified: false,
+      status: 'failed',
+      confirmations: 0,
+      reason: `Unsupported blockchain network (Chain ID ${expectedChainId}).`,
+    };
+  }
 
   if (!/^0x[0-9a-fA-F]{64}$/.test(transactionHash)) {
     return {
@@ -65,17 +88,32 @@ export async function verifySepoliaTransactionOnChain(params: {
     };
   }
 
+  const expectedUnits = safeParseTokenUnits(expectedAmount, expectedDecimals);
+  if (expectedUnits === null || expectedUnits <= 0n) {
+    return {
+      verified: false,
+      status: 'failed',
+      confirmations: 0,
+      reason: 'Invalid expected payment amount or token decimal precision.',
+    };
+  }
+
   const normalizedRecipient = recipientCheck.address.toLowerCase();
   const normalizedToken = tokenCheck.address.toLowerCase();
-  const expectedUnits = ethers.parseUnits(expectedAmount.toString(), expectedDecimals);
 
-  let lastError = 'Unable to query Ethereum Sepolia RPC.';
+  let lastError = `Unable to query ${network.name} RPC.`;
 
-  for (const rpcUrl of SEPOLIA_RPC_URLS) {
+  for (const rpcUrl of network.rpcUrls) {
     try {
-      const provider = new ethers.JsonRpcProvider(rpcUrl, SEPOLIA_CONFIG.chainId, {
+      const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
         staticNetwork: true,
       });
+
+      const rpcNetwork = await provider.getNetwork();
+      if (Number(rpcNetwork.chainId) !== expectedChainId) {
+        lastError = `RPC returned unexpected chain ID ${Number(rpcNetwork.chainId)} (expected ${expectedChainId}).`;
+        continue;
+      }
 
       let receipt = await provider.getTransactionReceipt(transactionHash);
       for (let attempt = 0; !receipt && attempt < 4; attempt++) {
@@ -88,7 +126,7 @@ export async function verifySepoliaTransactionOnChain(params: {
           verified: false,
           status: 'pending',
           confirmations: 0,
-          reason: 'Transaction not yet confirmed in a Sepolia block.',
+          reason: `Transaction not yet confirmed in a ${network.shortName} block.`,
         };
       }
 
@@ -98,11 +136,11 @@ export async function verifySepoliaTransactionOnChain(params: {
           status: 'failed',
           blockNumber: receipt.blockNumber,
           confirmations: 0,
-          reason: 'Transaction reverted on Ethereum Sepolia.',
+          reason: `Transaction reverted on ${network.name}.`,
         };
       }
 
-      if (normalizedToken === ZERO_ADDRESS) {
+      if (normalizedToken === ZERO_ADDRESS.toLowerCase()) {
         const tx = await provider.getTransaction(transactionHash);
         if (!tx || !tx.to || tx.to.toLowerCase() !== normalizedRecipient) {
           return {
@@ -140,7 +178,7 @@ export async function verifySepoliaTransactionOnChain(params: {
             status: 'failed',
             blockNumber: receipt.blockNumber,
             confirmations: 0,
-            reason: `No verified ERC-20 transfer to ${expectedRecipient} found on contract ${expectedTokenAddress}.`,
+            reason: `No verified ERC-20 transfer to ${recipientCheck.address} found on contract ${tokenCheck.address} (${network.shortName}).`,
           };
         }
 
@@ -164,7 +202,7 @@ export async function verifySepoliaTransactionOnChain(params: {
         timestamp: new Date().toISOString(),
       };
     } catch (err: unknown) {
-      lastError = err instanceof Error ? err.message : 'Sepolia RPC query failed.';
+      lastError = err instanceof Error ? err.message : `${network.shortName} RPC query failed.`;
     }
   }
 
@@ -174,4 +212,20 @@ export async function verifySepoliaTransactionOnChain(params: {
     confirmations: 0,
     reason: `Blockchain verification could not complete: ${lastError}`,
   };
+}
+
+/**
+ * Backwards-compatible Sepolia verifier wrapper.
+ */
+export async function verifySepoliaTransactionOnChain(params: {
+  transactionHash: string;
+  expectedRecipient: string;
+  expectedAmount: number;
+  expectedTokenAddress: string;
+  expectedDecimals: number;
+}): Promise<OnChainVerificationOutput> {
+  return verifyEvmTransactionOnChain({
+    ...params,
+    expectedChainId: 11155111,
+  });
 }

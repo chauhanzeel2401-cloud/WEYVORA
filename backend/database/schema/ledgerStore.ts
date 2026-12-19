@@ -35,6 +35,12 @@ import {
   DEFAULT_DEMO_PROFILE,
   DEFAULT_SEPOLIA_PROFILE,
 } from '../migrations/initialSeed.ts';
+import {
+  DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS,
+  DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS,
+  findRegistryTokenByAddress,
+  getNetworkByChainId,
+} from '../../src/config/tokenRegistry.ts';
 
 interface PgLikeError {
   code?: string;
@@ -121,6 +127,15 @@ function mapProfileRow(row: typeof merchantProfiles.$inferSelect): BusinessProfi
     displayCurrency: row.displayCurrency as BusinessProfile['displayCurrency'],
     preferredToken: row.preferredToken as SupportedTokenSymbol,
     settlementAddress: row.settlementAddress,
+    acceptedChainIds: Array.isArray(row.acceptedChainIdsJson) && row.acceptedChainIdsJson.length > 0
+      ? row.acceptedChainIdsJson
+      : [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS],
+    acceptedTokenIds: Array.isArray(row.acceptedTokenIdsJson) && row.acceptedTokenIdsJson.length > 0
+      ? row.acceptedTokenIdsJson
+      : [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS],
+    customTokens: Array.isArray(row.customTokensJson) ? row.customTokensJson : [],
+    defaultChainId: typeof row.defaultChainId === 'number' ? row.defaultChainId : 11155111,
+    defaultTokenId: row.defaultTokenId || 'sepolia:usdc-circle',
     testnetMode: row.testnetMode,
     createdAt: row.createdAt,
   };
@@ -141,6 +156,24 @@ function mapCustomerRow(row: typeof customers.$inferSelect): Customer {
 }
 
 function mapInvoiceRow(row: typeof invoices.$inferSelect): Invoice {
+  const chainId = row.chainId ?? 11155111;
+  const registryMatch = findRegistryTokenByAddress(chainId, row.tokenAddress);
+  const resolvedDecimals =
+    typeof row.tokenDecimals === 'number'
+      ? row.tokenDecimals
+      : registryMatch?.decimals ?? 6;
+  const resolvedTokenId = row.tokenId ?? registryMatch?.id ?? undefined;
+  const resolvedVerification =
+    (row.tokenVerificationStatus as Invoice['tokenVerificationStatus']) ??
+    registryMatch?.verificationStatus ??
+    undefined;
+  const acceptedTokenIds =
+    Array.isArray(row.acceptedTokenIdsJson) && row.acceptedTokenIdsJson.length > 0
+      ? row.acceptedTokenIdsJson
+      : resolvedTokenId
+        ? [resolvedTokenId]
+        : [];
+
   return {
     id: row.id,
     businessId: row.businessId,
@@ -153,8 +186,12 @@ function mapInvoiceRow(row: typeof invoices.$inferSelect): Invoice {
     amount: row.amount,
     tokenSymbol: row.tokenSymbol as SupportedTokenSymbol,
     tokenAddress: row.tokenAddress,
-    chainId: row.chainId ?? undefined,
-    network: row.network ?? undefined,
+    tokenId: resolvedTokenId,
+    tokenDecimals: resolvedDecimals,
+    tokenVerificationStatus: resolvedVerification,
+    acceptedTokenIds,
+    chainId,
+    network: row.network ?? getNetworkByChainId(chainId)?.name ?? undefined,
     status: row.status as InvoiceStatus,
     lineItems: row.lineItemsJson ?? [],
     notes: row.notes ?? undefined,
@@ -701,6 +738,11 @@ export async function createInvoiceInDb(params: {
   rawCustomer?: Partial<Customer>;
   tokenSymbol: SupportedTokenSymbol;
   tokenAddress: string;
+  tokenId?: string;
+  tokenDecimals?: number;
+  tokenVerificationStatus?: Invoice['tokenVerificationStatus'];
+  acceptedTokenIds?: string[];
+  networkName?: string;
   chainId: number;
 }): Promise<{
   invoice: Invoice;
@@ -708,7 +750,19 @@ export async function createInvoiceInDb(params: {
   merchantProfile: BusinessProfile;
   mode: AppMode;
 }> {
-  const { mode, rawInvoice, rawCustomer, tokenSymbol, tokenAddress, chainId } = params;
+  const {
+    mode,
+    rawInvoice,
+    rawCustomer,
+    tokenSymbol,
+    tokenAddress,
+    tokenId,
+    tokenDecimals,
+    tokenVerificationStatus,
+    acceptedTokenIds,
+    networkName,
+    chainId,
+  } = params;
   try {
     await ensureModeSeeded(mode);
     return await db.transaction(async (tx) => {
@@ -819,6 +873,17 @@ export async function createInvoiceInDb(params: {
           total,
         };
       });
+      const resolvedAcceptedIds =
+        Array.isArray(acceptedTokenIds) && acceptedTokenIds.length > 0
+          ? acceptedTokenIds
+          : tokenId
+            ? [tokenId]
+            : [];
+      const resolvedNetworkName =
+        mode === 'sepolia'
+          ? networkName || getNetworkByChainId(chainId)?.name || `Chain ${chainId}`
+          : 'Demo Simulation';
+
       const authoritativeInvoice: Invoice = {
         id: uniqueId,
         businessId: profile.id,
@@ -831,8 +896,12 @@ export async function createInvoiceInDb(params: {
         amount: Number(rawInvoice.amount),
         tokenSymbol,
         tokenAddress,
+        tokenId,
+        tokenDecimals: typeof tokenDecimals === 'number' ? tokenDecimals : 6,
+        tokenVerificationStatus,
+        acceptedTokenIds: resolvedAcceptedIds,
         chainId,
-        network: mode === 'sepolia' ? 'Ethereum Sepolia' : 'Demo Simulation',
+        network: resolvedNetworkName,
         status: 'unpaid',
         lineItems,
         notes: rawInvoice.notes?.trim() || undefined,
@@ -854,6 +923,10 @@ export async function createInvoiceInDb(params: {
         amount: authoritativeInvoice.amount,
         tokenSymbol: authoritativeInvoice.tokenSymbol,
         tokenAddress: authoritativeInvoice.tokenAddress,
+        tokenId: authoritativeInvoice.tokenId ?? null,
+        tokenDecimals: authoritativeInvoice.tokenDecimals ?? null,
+        tokenVerificationStatus: authoritativeInvoice.tokenVerificationStatus ?? null,
+        acceptedTokenIdsJson: authoritativeInvoice.acceptedTokenIds ?? [],
         chainId: authoritativeInvoice.chainId ?? null,
         network: authoritativeInvoice.network ?? null,
         status: authoritativeInvoice.status,
@@ -1106,16 +1179,26 @@ export async function updateProfileInDb(
     ) {
       safeUpdates.displayCurrency = updates.displayCurrency;
     }
-    if (
-      updates.preferredToken === 'USDC' ||
-      updates.preferredToken === 'USDT' ||
-      updates.preferredToken === 'DAI' ||
-      updates.preferredToken === 'ETH'
-    ) {
-      safeUpdates.preferredToken = updates.preferredToken;
+    if (typeof updates.preferredToken === 'string' && updates.preferredToken.trim()) {
+      safeUpdates.preferredToken = updates.preferredToken.trim() as SupportedTokenSymbol;
     }
     if (typeof updates.settlementAddress === 'string' && updates.settlementAddress.trim()) {
       safeUpdates.settlementAddress = updates.settlementAddress.trim();
+    }
+    if (Array.isArray(updates.acceptedChainIds)) {
+      safeUpdates.acceptedChainIds = updates.acceptedChainIds;
+    }
+    if (Array.isArray(updates.acceptedTokenIds)) {
+      safeUpdates.acceptedTokenIds = updates.acceptedTokenIds;
+    }
+    if (Array.isArray(updates.customTokens)) {
+      safeUpdates.customTokens = updates.customTokens;
+    }
+    if (typeof updates.defaultChainId === 'number' && Number.isInteger(updates.defaultChainId)) {
+      safeUpdates.defaultChainId = updates.defaultChainId;
+    }
+    if (typeof updates.defaultTokenId === 'string' && updates.defaultTokenId.trim()) {
+      safeUpdates.defaultTokenId = updates.defaultTokenId.trim();
     }
     if (typeof updates.testnetMode === 'boolean') {
       safeUpdates.testnetMode = updates.testnetMode;
@@ -1141,6 +1224,11 @@ export async function updateProfileInDb(
         displayCurrency: merged.displayCurrency,
         preferredToken: merged.preferredToken,
         settlementAddress: merged.settlementAddress,
+        acceptedChainIdsJson: merged.acceptedChainIds ?? [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS],
+        acceptedTokenIdsJson: merged.acceptedTokenIds ?? [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS],
+        customTokensJson: merged.customTokens ?? [],
+        defaultChainId: merged.defaultChainId ?? 11155111,
+        defaultTokenId: merged.defaultTokenId ?? 'sepolia:usdc-circle',
         testnetMode: merged.testnetMode,
         createdAt: merged.createdAt,
       })
@@ -1154,6 +1242,11 @@ export async function updateProfileInDb(
           displayCurrency: merged.displayCurrency,
           preferredToken: merged.preferredToken,
           settlementAddress: merged.settlementAddress,
+          acceptedChainIdsJson: merged.acceptedChainIds ?? [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS],
+          acceptedTokenIdsJson: merged.acceptedTokenIds ?? [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS],
+          customTokensJson: merged.customTokens ?? [],
+          defaultChainId: merged.defaultChainId ?? 11155111,
+          defaultTokenId: merged.defaultTokenId ?? 'sepolia:usdc-circle',
           testnetMode: merged.testnetMode,
         },
       })

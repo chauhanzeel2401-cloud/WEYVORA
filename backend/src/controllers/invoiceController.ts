@@ -16,6 +16,7 @@ import type { AuthRequest } from '../middleware/auth.ts';
 import {
   createInvoiceInDb,
   findInvoiceForCheckout,
+  getMerchantProfileForMode,
   getOrCreateUser,
   isTxHashAlreadyUsedInDb,
   resolveMode,
@@ -24,10 +25,16 @@ import {
 } from '../../database/schema/ledgerStore.ts';
 import {
   SEPOLIA_CONFIG,
-  SUPPORTED_TOKENS,
   validateAndNormalizeAddress,
 } from '../config/blockchain.ts';
-import { verifySepoliaTransactionOnChain } from '../services/blockchainVerifier.ts';
+import {
+  findRegistryTokenByAddress,
+  findRegistryTokenById,
+  getNetworkByChainId,
+  resolveDefaultTokenForSymbol,
+  type RegistryToken,
+} from '../config/tokenRegistry.ts';
+import { verifyEvmTransactionOnChain } from '../services/blockchainVerifier.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
 export function createInvoiceController() {
@@ -77,19 +84,99 @@ export function createInvoiceController() {
           return;
         }
 
-        const tokenConfig = SUPPORTED_TOKENS.find((t) => t.symbol === rawInvoice.tokenSymbol);
-        if (!tokenConfig) {
-          res.status(400).json({ error: 'Unsupported settlement currency.' });
+        const profile = await getMerchantProfileForMode(mode);
+        const customTokens = (profile.customTokens || []) as RegistryToken[];
+        const requestedChainId =
+          typeof rawInvoice.chainId === 'number' && Number.isInteger(rawInvoice.chainId)
+            ? rawInvoice.chainId
+            : profile.defaultChainId || SEPOLIA_CONFIG.chainId;
+
+        const targetNetwork = getNetworkByChainId(requestedChainId);
+        if (!targetNetwork) {
+          res.status(400).json({
+            error: `Unsupported blockchain network (Chain ID ${requestedChainId}).`,
+          });
           return;
+        }
+
+        // Strict token resolution: prefer explicit tokenId or (chainId, tokenAddress),
+        // then fall back to default for symbol on that exact chain.
+        let resolvedToken: RegistryToken | null = null;
+        if (rawInvoice.tokenId) {
+          resolvedToken = findRegistryTokenById(rawInvoice.tokenId, customTokens);
+          if (resolvedToken && resolvedToken.chainId !== targetNetwork.chainId) {
+            res.status(400).json({
+              error: `Selected token ${resolvedToken.displayName} does not belong to ${targetNetwork.name}.`,
+            });
+            return;
+          }
+        }
+        if (!resolvedToken && rawInvoice.tokenAddress) {
+          resolvedToken = findRegistryTokenByAddress(
+            targetNetwork.chainId,
+            rawInvoice.tokenAddress,
+            customTokens
+          );
+          if (!resolvedToken) {
+            res.status(400).json({
+              error: `Token contract ${rawInvoice.tokenAddress} is not verified on ${targetNetwork.name}. Add and verify it in Business Settings first.`,
+            });
+            return;
+          }
+        }
+        if (!resolvedToken && rawInvoice.tokenSymbol) {
+          resolvedToken = resolveDefaultTokenForSymbol(
+            targetNetwork.chainId,
+            rawInvoice.tokenSymbol,
+            profile.acceptedTokenIds,
+            customTokens
+          );
+        }
+
+        if (!resolvedToken || !resolvedToken.paymentSupported) {
+          res.status(400).json({
+            error: 'Unsupported or unverified settlement token for the selected network.',
+          });
+          return;
+        }
+
+        if (mode === 'sepolia') {
+          const vaultCheck = validateAndNormalizeAddress(
+            profile.settlementAddress,
+            'Merchant settlement address',
+            { allowZero: false }
+          );
+          if (!vaultCheck.valid) {
+            res.status(400).json({
+              error: `${vaultCheck.error} Please update your vault address in Business Settings before creating live invoices.`,
+            });
+            return;
+          }
+        }
+
+        // Validate optional extra accepted token IDs (must belong to the same chain and be verified)
+        const acceptedTokenIds = new Set<string>([resolvedToken.id]);
+        if (Array.isArray(rawInvoice.acceptedTokenIds)) {
+          for (const candidateId of rawInvoice.acceptedTokenIds) {
+            const candidate = findRegistryTokenById(String(candidateId), customTokens);
+            if (candidate && candidate.chainId === targetNetwork.chainId && candidate.paymentSupported) {
+              acceptedTokenIds.add(candidate.id);
+            }
+          }
         }
 
         const result = await createInvoiceInDb({
           mode,
           rawInvoice,
           rawCustomer,
-          tokenSymbol: tokenConfig.symbol as SupportedTokenSymbol,
-          tokenAddress: tokenConfig.contractAddress,
-          chainId: SEPOLIA_CONFIG.chainId,
+          tokenSymbol: resolvedToken.symbol as SupportedTokenSymbol,
+          tokenAddress: resolvedToken.contractAddress,
+          tokenId: resolvedToken.id,
+          tokenDecimals: resolvedToken.decimals,
+          tokenVerificationStatus: resolvedToken.verificationStatus,
+          acceptedTokenIds: Array.from(acceptedTokenIds),
+          networkName: targetNetwork.name,
+          chainId: targetNetwork.chainId,
         });
 
         broadcastSync(mode, result.invoice.id);
@@ -156,15 +243,70 @@ export function createInvoiceController() {
           return;
         }
 
-        const tokenConfig =
-          SUPPORTED_TOKENS.find((t) => t.symbol === targetInvoice.tokenSymbol) ||
-          SUPPORTED_TOKENS[0];
+        const customTokens = (merchantProfile.customTokens || []) as RegistryToken[];
+        const expectedChainId = targetInvoice.chainId || SEPOLIA_CONFIG.chainId;
+        const primaryToken = findRegistryTokenByAddress(
+          expectedChainId,
+          targetInvoice.tokenAddress,
+          customTokens
+        );
+        const primaryTokenId =
+          targetInvoice.tokenId ||
+          primaryToken?.id ||
+          `custom:${expectedChainId}:${targetInvoice.tokenAddress.toLowerCase()}`;
+
+        const acceptedIdSet = new Set<string>(
+          (targetInvoice.acceptedTokenIds && targetInvoice.acceptedTokenIds.length > 0
+            ? targetInvoice.acceptedTokenIds
+            : [primaryTokenId]
+          ).map((id) => id.toLowerCase())
+        );
+        acceptedIdSet.add(primaryTokenId.toLowerCase());
+
+        // Optional selected payment token if customer pays with an explicitly accepted alternative token
+        const selectedTokenId =
+          typeof req.body?.selectedTokenId === 'string'
+            ? req.body.selectedTokenId.trim()
+            : undefined;
+        const selectedTokenAddress =
+          typeof req.body?.selectedTokenAddress === 'string'
+            ? req.body.selectedTokenAddress.trim()
+            : undefined;
+
+        let paymentTokenSymbol = targetInvoice.tokenSymbol;
+        let paymentTokenAddress = targetInvoice.tokenAddress;
+        let paymentTokenDecimals =
+          typeof targetInvoice.tokenDecimals === 'number'
+            ? targetInvoice.tokenDecimals
+            : primaryToken?.decimals ?? 6;
+
+        if (selectedTokenId || selectedTokenAddress) {
+          const matchedToken = selectedTokenId
+            ? findRegistryTokenById(selectedTokenId, customTokens)
+            : findRegistryTokenByAddress(expectedChainId, selectedTokenAddress, customTokens);
+
+          if (!matchedToken || matchedToken.chainId !== expectedChainId) {
+            res.status(400).json({
+              error: 'Selected payment token is not valid on this invoice network.',
+            });
+            return;
+          }
+          if (!acceptedIdSet.has(matchedToken.id.toLowerCase())) {
+            res.status(403).json({
+              error: `Token ${matchedToken.displayName} (${matchedToken.contractAddress}) is not accepted for invoice ${targetInvoice.id}.`,
+            });
+            return;
+          }
+          paymentTokenSymbol = matchedToken.symbol as SupportedTokenSymbol;
+          paymentTokenAddress = matchedToken.contractAddress;
+          paymentTokenDecimals = matchedToken.decimals;
+        }
+
         const rawExpectedRecipient =
           targetInvoice.recipientAddress || merchantProfile.settlementAddress;
-        const rawExpectedTokenAddress = targetInvoice.tokenAddress || tokenConfig.contractAddress;
 
         let expectedRecipient = rawExpectedRecipient;
-        let expectedTokenAddress = rawExpectedTokenAddress;
+        let expectedTokenAddress = paymentTokenAddress;
 
         let verification: OnChainVerificationOutput;
         if (targetInvoice.paymentMode === 'blockchain' || foundMode === 'sepolia') {
@@ -182,9 +324,9 @@ export function createInvoiceController() {
           expectedRecipient = recipientCheck.address;
 
           const tokenCheck = validateAndNormalizeAddress(
-            rawExpectedTokenAddress,
+            paymentTokenAddress,
             'Token contract address',
-            { allowZero: Boolean(tokenConfig.isNative) }
+            { allowZero: paymentTokenAddress.toLowerCase() === '0x0000000000000000000000000000000000000000' }
           );
           if (!tokenCheck.valid) {
             res.status(400).json({ error: tokenCheck.error });
@@ -192,12 +334,13 @@ export function createInvoiceController() {
           }
           expectedTokenAddress = tokenCheck.address;
 
-          verification = await verifySepoliaTransactionOnChain({
+          verification = await verifyEvmTransactionOnChain({
             transactionHash,
+            expectedChainId,
             expectedRecipient,
             expectedAmount: targetInvoice.amount,
             expectedTokenAddress,
-            expectedDecimals: tokenConfig.decimals,
+            expectedDecimals: paymentTokenDecimals,
           });
 
           if (!verification.verified) {
@@ -226,13 +369,13 @@ export function createInvoiceController() {
           invoiceId: targetInvoice.id,
           customerName: targetInvoice.customerName,
           amount: targetInvoice.amount,
-          tokenSymbol: targetInvoice.tokenSymbol,
+          tokenSymbol: paymentTokenSymbol,
           tokenAddress: expectedTokenAddress,
           payerAddress: payerCheck.valid
             ? payerCheck.address
             : '0x38F1C4E280A19F8803E746C422894E412F0B9A10',
           recipientAddress: expectedRecipient,
-          chainId: targetInvoice.chainId || SEPOLIA_CONFIG.chainId,
+          chainId: expectedChainId,
           transactionHash,
           status: 'confirmed',
           mode: targetInvoice.paymentMode,

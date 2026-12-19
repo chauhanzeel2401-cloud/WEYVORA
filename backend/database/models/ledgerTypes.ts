@@ -25,7 +25,30 @@ export type RefundStatus =
   | 'confirmed'
   | 'failed';
 
-export type SupportedTokenSymbol = 'USDC' | 'USDT' | 'DAI' | 'ETH';
+export type SupportedTokenSymbol = 'USDC' | 'USDT' | 'DAI' | 'ETH' | (string & {});
+
+export type TokenVerificationStatus =
+  | 'official_mainnet'
+  | 'testnet_approved'
+  | 'approved_mock'
+  | 'custom_verified';
+
+export interface CustomTokenEntry {
+  id: string;
+  chainId: number;
+  networkName: string;
+  symbol: string;
+  onChainSymbol?: string;
+  displayName: string;
+  contractAddress: string;
+  decimals: number;
+  tokenType: 'native' | 'erc20';
+  verificationStatus: 'custom_verified';
+  paymentSupported: boolean;
+  isTestnet: boolean;
+  isCustom?: boolean;
+  notes?: string;
+}
 
 export interface TokenConfig {
   symbol: SupportedTokenSymbol;
@@ -33,6 +56,9 @@ export interface TokenConfig {
   decimals: number;
   contractAddress: string;
   isNative?: boolean;
+  id?: string;
+  chainId?: number;
+  verificationStatus?: TokenVerificationStatus;
 }
 
 export interface NetworkConfig {
@@ -51,6 +77,11 @@ export interface BusinessProfile {
   displayCurrency: 'USD' | 'EUR' | 'GBP' | 'CAD';
   preferredToken: SupportedTokenSymbol;
   settlementAddress: string;
+  acceptedChainIds?: number[];
+  acceptedTokenIds?: string[];
+  customTokens?: CustomTokenEntry[];
+  defaultChainId?: number;
+  defaultTokenId?: string;
   testnetMode: boolean;
   createdAt: string;
 }
@@ -87,6 +118,10 @@ export interface Invoice {
   amount: number;
   tokenSymbol: SupportedTokenSymbol;
   tokenAddress: string;
+  tokenId?: string;
+  tokenDecimals?: number;
+  tokenVerificationStatus?: TokenVerificationStatus;
+  acceptedTokenIds?: string[];
   chainId?: number;
   network?: string;
   status: InvoiceStatus;

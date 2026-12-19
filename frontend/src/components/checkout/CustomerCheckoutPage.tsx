@@ -19,6 +19,7 @@ import {
   Lock,
   User,
   Building2,
+  Info,
 } from 'lucide-react';
 import type {
   BusinessProfile,
@@ -32,6 +33,18 @@ import { weyvoraVerification } from '../../services/verificationService.ts';
 import { truncateHash } from '../../utils/currency.ts';
 import { validateAndNormalizeAddress } from '../../utils/address.ts';
 import { buildInvoicePaymentUrl, buildPaymentLinkUrl } from '../../utils/routing.ts';
+import {
+  VERIFICATION_LABELS,
+  buildCustomTokenId,
+  findRegistryTokenByAddress,
+  findRegistryTokenById,
+  getNetworkByChainId,
+  matchWalletBalancesToInvoice,
+  resolveDefaultTokenForSymbol,
+  type DetectedTokenBalance,
+  type InvoiceTokenMatchTarget,
+  type RegistryToken,
+} from '../../config/tokenRegistry.ts';
 import { WeyvoraLogo } from '../brand/WeyvoraLogo.tsx';
 
 interface CustomerCheckoutPageProps {
@@ -73,6 +86,10 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
   const [copiedVault, setCopiedVault] = useState(false);
   const [selectedToken, setSelectedToken] = useState<SupportedTokenSymbol>('USDC');
   const [customAmount, setCustomAmount] = useState<string>('');
+  const [detectedBalances, setDetectedBalances] = useState<DetectedTokenBalance[]>([]);
+  const [isDetectingBalances, setIsDetectingBalances] = useState<boolean>(false);
+  const [activePaymentTokenId, setActivePaymentTokenId] = useState<string | null>(null);
+  const [isSwitchingNetwork, setIsSwitchingNetwork] = useState<boolean>(false);
 
   useEffect(() => {
     const unsub = weyvoraWallet.subscribe(setWalletState);
@@ -103,6 +120,11 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
           setMerchantProfile(profile);
           setResolvedMode(mode);
           setSelectedToken(foundInv.tokenSymbol);
+          setActivePaymentTokenId((prev) =>
+            prev && foundInv.acceptedTokenIds?.some((id) => id.toLowerCase() === prev.toLowerCase())
+              ? prev
+              : null
+          );
           setLookupErrorState(null);
 
           if (foundInv.paymentMode === 'blockchain' || mode === 'sepolia') {
@@ -161,16 +183,79 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
     return unsub;
   }, [loadCheckoutTarget]);
 
-  // Currency is strictly locked to the original invoice currency when paying an invoice
-  const effectiveToken: SupportedTokenSymbol = invoice
+  // Multi-network & immutable invoice token snapshot resolution
+  const merchantCustomTokens = merchantProfile.customTokens || [];
+  const invoiceChainId = invoice?.chainId || merchantProfile.defaultChainId || SEPOLIA_CONFIG.chainId;
+  const invoiceNetwork = getNetworkByChainId(invoiceChainId);
+  const invoiceNetworkName =
+    invoice?.network || invoiceNetwork?.name || `Chain ID ${invoiceChainId}`;
+
+  const fallbackSymbol: SupportedTokenSymbol = invoice
     ? invoice.tokenSymbol
     : paymentLink
     ? paymentLink.tokenSymbol
     : selectedToken;
 
-  const targetToken =
-    SUPPORTED_TOKENS.find((t) => t.symbol === effectiveToken) || SUPPORTED_TOKENS[0];
-  const effectiveTokenAddress = invoice?.tokenAddress || targetToken.contractAddress;
+  const primaryRegistryMatch: RegistryToken | null = invoice
+    ? findRegistryTokenByAddress(invoiceChainId, invoice.tokenAddress, merchantCustomTokens) ||
+      findRegistryTokenById(invoice.tokenId, merchantCustomTokens)
+    : resolveDefaultTokenForSymbol(
+        invoiceChainId,
+        fallbackSymbol,
+        merchantProfile.acceptedTokenIds,
+        merchantCustomTokens
+      );
+
+  const legacyFallbackToken =
+    SUPPORTED_TOKENS.find((t) => t.symbol === fallbackSymbol) || SUPPORTED_TOKENS[0];
+
+  const primaryToken: RegistryToken = primaryRegistryMatch || {
+    id:
+      invoice?.tokenId ||
+      buildCustomTokenId(
+        invoiceChainId,
+        invoice?.tokenAddress || legacyFallbackToken.contractAddress
+      ),
+    chainId: invoiceChainId,
+    networkName: invoiceNetworkName,
+    symbol: invoice?.tokenSymbol || legacyFallbackToken.symbol,
+    displayName: `${invoice?.tokenSymbol || legacyFallbackToken.symbol} (Snapshot)`,
+    contractAddress: invoice?.tokenAddress || legacyFallbackToken.contractAddress,
+    decimals: invoice?.tokenDecimals ?? legacyFallbackToken.decimals,
+    tokenType:
+      (invoice?.tokenAddress || legacyFallbackToken.contractAddress).toLowerCase() ===
+      '0x0000000000000000000000000000000000000000'
+        ? 'native'
+        : 'erc20',
+    verificationStatus: invoice?.tokenVerificationStatus || 'custom_verified',
+    paymentSupported: Boolean(invoice?.tokenAddress),
+    isTestnet: invoiceNetwork?.isTestnet ?? true,
+  };
+
+  const acceptedTokenIdList: string[] = invoice
+    ? Array.from(
+        new Set(
+          [primaryToken.id, ...(invoice.acceptedTokenIds || [])].filter(Boolean)
+        )
+      )
+    : [primaryToken.id];
+
+  // Active payment token defaults to primary invoice token and can only switch to explicitly accepted tokens
+  const selectedAcceptedToken: RegistryToken = (() => {
+    if (!activePaymentTokenId) return primaryToken;
+    const isAllowed = acceptedTokenIdList.some(
+      (id) => id.toLowerCase() === activePaymentTokenId.toLowerCase()
+    );
+    if (!isAllowed) return primaryToken;
+    return findRegistryTokenById(activePaymentTokenId, merchantCustomTokens) || primaryToken;
+  })();
+
+  const effectiveToken: SupportedTokenSymbol = selectedAcceptedToken.symbol;
+  const effectiveTokenAddress = selectedAcceptedToken.contractAddress;
+  const effectiveTokenDecimals = selectedAcceptedToken.decimals;
+  const isEffectiveNative =
+    selectedAcceptedToken.tokenType === 'native' ||
+    effectiveTokenAddress.toLowerCase() === '0x0000000000000000000000000000000000000000';
 
   const payableAmount = invoice
     ? invoice.amount
@@ -198,7 +283,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
   const tokenValidation = validateAndNormalizeAddress(
     effectiveTokenAddress,
     'Token contract address',
-    { allowZero: Boolean(targetToken.isNative) }
+    { allowZero: isEffectiveNative }
   );
   const recipientAddress = recipientValidation.valid
     ? recipientValidation.address
@@ -210,8 +295,108 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
     ? recipientValidation.error
     : !tokenValidation.valid
     ? tokenValidation.error
+    : !invoiceNetwork
+    ? `Unsupported blockchain network (Chain ID ${invoiceChainId}).`
     : null;
   const displayMerchantName = invoice?.merchantName || merchantProfile.name;
+
+  // Real on-chain token balance detection when wallet is connected
+  const refreshWalletBalances = useCallback(async () => {
+    if (!walletState.isConnected || !walletState.address || !invoiceNetwork) {
+      setDetectedBalances([]);
+      return;
+    }
+    setIsDetectingBalances(true);
+    try {
+      const results = await weyvoraWallet.detectWalletTokenBalances(
+        walletState.address,
+        invoiceChainId,
+        merchantCustomTokens
+      );
+      setDetectedBalances(results);
+    } catch {
+      setDetectedBalances([]);
+    } finally {
+      setIsDetectingBalances(false);
+    }
+  }, [
+    walletState.isConnected,
+    walletState.address,
+    invoiceChainId,
+    invoiceNetwork,
+    merchantProfile.customTokens,
+  ]);
+
+  useEffect(() => {
+    if (walletState.isConnected && walletState.address) {
+      void refreshWalletBalances();
+    } else {
+      setDetectedBalances([]);
+    }
+  }, [walletState.isConnected, walletState.address, walletState.chainId, invoiceChainId, invoice?.id]);
+
+  // Match real detected wallet balances strictly against invoice snapshot (by chainId + contractAddress)
+  const targetInvoiceSnapshot: InvoiceTokenMatchTarget = {
+    chainId: invoiceChainId,
+    tokenSymbol: primaryToken.symbol,
+    tokenAddress: primaryToken.contractAddress,
+    tokenDecimals: primaryToken.decimals,
+    tokenId: primaryToken.id,
+    acceptedTokenIds: acceptedTokenIdList,
+    amount: payableAmount,
+  };
+
+  const matchResult = matchWalletBalancesToInvoice(
+    targetInvoiceSnapshot,
+    walletState.isConnected ? walletState.chainId : null,
+    detectedBalances,
+    merchantCustomTokens
+  );
+
+  const selectedTokenBalanceEntry: DetectedTokenBalance | null =
+    detectedBalances.find(
+      (b) =>
+        b.token.chainId === invoiceChainId &&
+        b.token.contractAddress.toLowerCase() === canonicalTokenAddress.toLowerCase()
+    ) || null;
+
+  const selectedTokenRequiredUnits = matchWalletBalancesToInvoice(
+    {
+      chainId: invoiceChainId,
+      tokenSymbol: selectedAcceptedToken.symbol,
+      tokenAddress: selectedAcceptedToken.contractAddress,
+      tokenDecimals: selectedAcceptedToken.decimals,
+      tokenId: selectedAcceptedToken.id,
+      acceptedTokenIds: [selectedAcceptedToken.id],
+      amount: payableAmount,
+    },
+    walletState.isConnected ? walletState.chainId : null,
+    detectedBalances,
+    merchantCustomTokens
+  );
+
+  const isSelectedTokenShortfall = Boolean(
+    walletState.isConnected &&
+      selectedTokenBalanceEntry &&
+      !selectedTokenBalanceEntry.error &&
+      payableAmount > 0 &&
+      selectedTokenRequiredUnits.requiredUnits !== null &&
+      selectedTokenBalanceEntry.rawBalance < selectedTokenRequiredUnits.requiredUnits
+  );
+
+  const isWrongNetwork = Boolean(
+    walletState.isConnected && walletState.chainId !== invoiceChainId
+  );
+
+  const handleSwitchToInvoiceNetwork = async () => {
+    setIsSwitchingNetwork(true);
+    try {
+      await weyvoraWallet.switchNetwork(invoiceChainId);
+      await refreshWalletBalances();
+    } finally {
+      setIsSwitchingNetwork(false);
+    }
+  };
 
   // Handle Simulated Demo Payment (strictly prohibited for live/Sepolia records)
   const handleExecuteDemoPayment = async () => {
@@ -271,7 +456,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
           tokenAddress: canonicalTokenAddress,
           payerAddress: payerAddr,
           recipientAddress,
-          chainId: SEPOLIA_CONFIG.chainId,
+          chainId: invoiceChainId,
           transactionHash: mockHash,
           status: 'confirmed',
           mode: 'demo',
@@ -294,11 +479,17 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
     }
   };
 
-  // Handle Real Ethereum Sepolia Wallet Payment
+  // Handle Real Multi-Network On-Chain Wallet Payment
   const handleExecuteBlockchainPayment = async () => {
     if (payableAmount <= 0) {
       setProcessingState('failed');
       setStatusMessage('Please enter a valid payment amount.');
+      return;
+    }
+
+    if (!invoiceNetwork) {
+      setProcessingState('failed');
+      setStatusMessage(`Unsupported blockchain network (Chain ID ${invoiceChainId}).`);
       return;
     }
 
@@ -331,26 +522,38 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       }
     }
 
-    if (!activeWallet.isSepolia) {
-      const switched = await weyvoraWallet.switchToSepolia();
+    if (activeWallet.chainId !== invoiceChainId) {
+      const switched = await weyvoraWallet.switchNetwork(invoiceChainId);
       if (!switched) {
         setProcessingState('failed');
-        setStatusMessage('Please switch your wallet to Ethereum Sepolia to continue.');
+        setStatusMessage(
+          `Please switch your wallet to ${invoiceNetwork.name} (Chain ID ${invoiceChainId}) to continue.`
+        );
         return;
       }
       activeWallet = weyvoraWallet.getState();
     }
 
+    if (isSelectedTokenShortfall && selectedTokenBalanceEntry) {
+      const shortfallText = selectedTokenRequiredUnits.shortfallFormatted || 'unknown';
+      setProcessingState('failed');
+      setStatusMessage(
+        `Insufficient ${effectiveToken} balance on contract ${validatedTokenAddress}. Required ${payableAmount} ${effectiveToken}, available ${selectedTokenBalanceEntry.formattedBalance}, shortfall ${shortfallText}.`
+      );
+      return;
+    }
+
     setProcessingState('submitting');
     setStatusMessage(
-      `Awaiting MetaMask signature to send ${payableAmount} ${effectiveToken} on Ethereum Sepolia...`
+      `Awaiting MetaMask signature to send ${payableAmount} ${effectiveToken} on ${invoiceNetwork.shortName}...`
     );
 
     const result = await weyvoraWallet.submitSepoliaPayment(
       validatedRecipient,
       payableAmount.toString(),
       validatedTokenAddress,
-      targetToken.decimals
+      effectiveTokenDecimals,
+      invoiceChainId
     );
 
     if (!result.success || !result.txHash) {
@@ -361,7 +564,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
     setProcessingState('verifying');
     setStatusMessage(
-      `Tx submitted (${truncateHash(result.txHash)}). Verifying ${effectiveToken} transfer on Ethereum Sepolia...`
+      `Tx submitted (${truncateHash(result.txHash)}). Verifying ${effectiveToken} transfer on ${invoiceNetwork.name}...`
     );
 
     const clientVerification = await weyvoraVerification.verifyPayment({
@@ -369,8 +572,8 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       expectedRecipient: validatedRecipient,
       expectedAmount: payableAmount,
       expectedTokenAddress: validatedTokenAddress,
-      expectedChainId: SEPOLIA_CONFIG.chainId,
-      expectedDecimals: targetToken.decimals,
+      expectedChainId: invoiceChainId,
+      expectedDecimals: effectiveTokenDecimals,
       mode: 'blockchain',
     });
 
@@ -387,11 +590,13 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       activeWallet.address || '0x0000000000000000000000000000000000000000';
 
     if (invoice) {
-      // Backend independently verifies receipt, recipient, token contract, amount, and duplicate status
+      // Backend independently verifies receipt, chain ID, recipient, exact token contract, amount, and duplicate status
       const settleRes = await weyvoraStorage.settleInvoicePaymentAsync(invoice.id, {
         transactionHash: result.txHash,
         payerAddress,
         executionMode: 'blockchain',
+        selectedTokenId: selectedAcceptedToken.id,
+        selectedTokenAddress: validatedTokenAddress,
       });
 
       if (!settleRes.ok || !settleRes.invoice) {
@@ -407,7 +612,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       setConfirmedTxHash(result.txHash);
       setProcessingState('confirmed');
       setStatusMessage(
-        `On-chain ${effectiveToken} payment verified and synchronized with the merchant dashboard!`
+        `On-chain ${effectiveToken} payment verified on ${invoiceNetwork.shortName} and synchronized with the merchant dashboard!`
       );
       return;
     }
@@ -423,7 +628,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
           tokenAddress: validatedTokenAddress,
           payerAddress,
           recipientAddress: validatedRecipient,
-          chainId: SEPOLIA_CONFIG.chainId,
+          chainId: invoiceChainId,
           transactionHash: result.txHash,
           status: 'confirmed',
           mode: 'blockchain',
@@ -443,7 +648,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       setConfirmedTxHash(result.txHash);
       setProcessingState('confirmed');
       setStatusMessage(
-        `On-chain ${effectiveToken} payment verified and synchronized with the merchant dashboard!`
+        `On-chain ${effectiveToken} payment verified on ${invoiceNetwork.shortName} and synchronized with the merchant dashboard!`
       );
     }
   };
@@ -464,7 +669,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-400 border border-[#171717]">
-            {isLiveSepoliaInvoice ? 'SEPOLIA CHECKOUT' : 'SECURE CHECKOUT'}
+            {isLiveSepoliaInvoice
+              ? `${invoiceNetwork?.shortName.toUpperCase() || `CHAIN ${invoiceChainId}`} CHECKOUT`
+              : 'SECURE CHECKOUT'}
           </span>
         </div>
       </header>
@@ -648,12 +855,14 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 <div className="text-left sm:text-right">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#06110C] border border-[#171717] text-[11px] font-mono text-neutral-200">
                     <Lock size={11} className="text-[#A31C18]" />
-                    <span>Currency: {effectiveToken}</span>
+                    <span>
+                      {invoiceNetwork?.shortName || `Chain ${invoiceChainId}`} · {effectiveToken}
+                    </span>
                   </span>
                   <p className="text-[10px] font-mono text-neutral-500 mt-1">
-                    {targetToken.isNative
-                      ? 'Native Sepolia ETH'
-                      : `${targetToken.name} · ${truncateHash(canonicalTokenAddress)}`}
+                    {isEffectiveNative
+                      ? `Native ${invoiceNetwork?.nativeCurrency.symbol || 'ETH'}`
+                      : `${selectedAcceptedToken.displayName} · ${truncateHash(canonicalTokenAddress)}`}
                   </p>
                 </div>
               </div>
@@ -733,14 +942,14 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         </button>
                       </div>
                       <p className="text-neutral-200 truncate">{confirmedTxHash}</p>
-                      {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && (
+                      {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && invoiceNetwork && (
                         <a
-                          href={`${SEPOLIA_CONFIG.explorerUrl}/tx/${confirmedTxHash}`}
+                          href={`${invoiceNetwork.explorerUrl}/tx/${confirmedTxHash}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[#A31C18] hover:underline text-[11px] pt-1"
                         >
-                          <span>View on Sepolia Etherscan</span>
+                          <span>View on {invoiceNetwork.shortName} Explorer</span>
                           <ExternalLink size={11} />
                         </a>
                       )}
@@ -785,14 +994,16 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 <div className="space-y-6">
                   {/* Execution Mode: Sepolia invoices lock strictly to MetaMask Web3 */}
                   {isLiveSepoliaInvoice ? (
-                    <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/40 flex items-center justify-between">
+                    <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/40 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[#A31C18]" />
                         <span className="text-xs font-semibold text-neutral-100">
-                          MetaMask Web3 Checkout (Ethereum Sepolia)
+                          MetaMask Web3 Checkout ({invoiceNetworkName})
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-neutral-400">ON-CHAIN</span>
+                      <span className="text-[10px] font-mono text-neutral-400 shrink-0">
+                        CHAIN {invoiceChainId}
+                      </span>
                     </div>
                   ) : (
                     <div>
@@ -848,20 +1059,101 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                     </div>
 
                     {invoice || paymentLink ? (
-                      <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/60 flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-bold font-mono text-neutral-100">
-                            {targetToken.symbol} · {targetToken.name}
+                      <div className="space-y-2.5">
+                        <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/60 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-bold font-mono text-neutral-100">
+                              {selectedAcceptedToken.displayName}
+                            </p>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-200 border border-[#2a2a2a] shrink-0">
+                              {VERIFICATION_LABELS[selectedAcceptedToken.verificationStatus]}
+                            </span>
+                          </div>
+                          <p className="text-[10px] font-mono text-neutral-400 break-all">
+                            {isEffectiveNative
+                              ? `Native ${invoiceNetwork?.nativeCurrency.symbol || 'ETH'} · ${effectiveTokenDecimals} decimals · ${invoiceNetworkName}`
+                              : `Contract: ${canonicalTokenAddress} · ${effectiveTokenDecimals} decimals`}
                           </p>
-                          <p className="text-[10px] font-mono text-neutral-400 mt-0.5">
-                            {targetToken.isNative
-                              ? 'Native Sepolia Ether transfer'
-                              : `ERC-20 Contract: ${canonicalTokenAddress} (${targetToken.decimals} decimals)`}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-neutral-500 pt-0.5">
+                            <span>
+                              Network: {invoiceNetworkName} (ID {invoiceChainId})
+                            </span>
+                            {selectedAcceptedToken.id !== primaryToken.id && (
+                              <button
+                                type="button"
+                                onClick={() => setActivePaymentTokenId(null)}
+                                className="text-[#A31C18] hover:underline cursor-pointer"
+                              >
+                                Revert to {primaryToken.displayName}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-200">
-                          ACTIVE
-                        </span>
+
+                        {/* Accepted Alternative Token Selector (only tokens explicitly allowed by this invoice) */}
+                        {invoice && acceptedTokenIdList.length > 1 && (
+                          <div className="space-y-1.5">
+                            <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                              Merchant Also Accepts on This Invoice
+                            </p>
+                            <div className="grid grid-cols-1 gap-1.5">
+                              {acceptedTokenIdList.map((tokenId) => {
+                                const altToken = findRegistryTokenById(
+                                  tokenId,
+                                  merchantCustomTokens
+                                );
+                                if (!altToken) return null;
+                                const isSelected =
+                                  selectedAcceptedToken.id.toLowerCase() ===
+                                  altToken.id.toLowerCase();
+                                const balEntry = detectedBalances.find(
+                                  (b) =>
+                                    b.token.chainId === altToken.chainId &&
+                                    b.token.contractAddress.toLowerCase() ===
+                                      altToken.contractAddress.toLowerCase()
+                                );
+                                return (
+                                  <button
+                                    key={altToken.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setActivePaymentTokenId(
+                                        altToken.id === primaryToken.id ? null : altToken.id
+                                      )
+                                    }
+                                    className={`p-2 rounded border text-left text-[11px] font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-[#06110C] border-[#A31C18] text-neutral-100'
+                                        : 'bg-[#06110C]/50 border-[#171717] text-neutral-300 hover:border-neutral-600'
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-semibold">
+                                        {altToken.displayName}
+                                      </p>
+                                      <p className="text-[10px] text-neutral-500 truncate">
+                                        {altToken.tokenType === 'native'
+                                          ? 'Native'
+                                          : truncateHash(altToken.contractAddress)}{' '}
+                                        · {altToken.decimals} dec
+                                      </p>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      {balEntry ? (
+                                        <span className="text-[10px] text-neutral-300 block">
+                                          Bal: {balEntry.formattedBalance}
+                                        </span>
+                                      ) : null}
+                                      <span className="text-[9px] text-neutral-500">
+                                        {isSelected ? 'SELECTED' : 'SELECT'}
+                                      </span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="grid grid-cols-4 gap-2">
@@ -886,42 +1178,263 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                     )}
                   </div>
 
-                  {/* Web3 Wallet State if in Blockchain Mode */}
+                  {/* Web3 Wallet State & Real On-Chain Token Detection */}
                   {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && (
                     <div className="p-4 rounded-lg bg-[#06110C] border border-[#171717] space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-mono text-neutral-400">WALLET STATUS</span>
-                        <span className="text-[10px] font-mono text-neutral-300">
-                          {walletState.isConnected ? 'CONNECTED' : 'DISCONNECTED'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {walletState.isConnected && (
+                            <button
+                              type="button"
+                              onClick={() => void refreshWalletBalances()}
+                              disabled={isDetectingBalances}
+                              className="text-[10px] font-mono text-neutral-400 hover:text-neutral-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                size={10}
+                                className={isDetectingBalances ? 'animate-spin' : ''}
+                              />
+                              <span>Refresh Balances</span>
+                            </button>
+                          )}
+                          <span className="text-[10px] font-mono text-neutral-300">
+                            {walletState.isConnected ? 'CONNECTED' : 'DISCONNECTED'}
+                          </span>
+                        </div>
                       </div>
 
                       {walletState.isConnected ? (
-                        <div className="flex items-center justify-between text-xs font-mono">
-                          <div>
-                            <p className="text-neutral-200">
-                              {truncateHash(walletState.address || '')}
-                            </p>
-                            <p className="text-[10px] text-neutral-400">
-                              Balance: {walletState.balance} ETH
-                            </p>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between text-xs font-mono gap-2">
+                            <div className="min-w-0">
+                              <p className="text-neutral-200 truncate">
+                                {truncateHash(walletState.address || '')}
+                              </p>
+                              <p className="text-[10px] text-neutral-400">
+                                Wallet Network:{' '}
+                                {getNetworkByChainId(walletState.chainId)?.shortName ||
+                                  (walletState.chainId
+                                    ? `Chain ${walletState.chainId}`
+                                    : 'Unknown')}{' '}
+                                {walletState.chainId ? `(${walletState.chainId})` : ''} · Gas:{' '}
+                                {walletState.balance} ETH
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            {!walletState.isSepolia && (
+
+                          {/* Wrong Network Warning Banner */}
+                          {isWrongNetwork && (
+                            <div className="p-3 rounded-lg bg-[#171717] border border-[#A31C18]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                              <div className="flex items-start gap-2">
+                                <AlertTriangle
+                                  size={14}
+                                  className="text-[#A31C18] shrink-0 mt-0.5"
+                                />
+                                <p className="text-neutral-200 text-[11px] leading-snug">
+                                  MetaMask is connected to{' '}
+                                  <span className="font-mono">
+                                    {getNetworkByChainId(walletState.chainId)?.name ||
+                                      `Chain ${walletState.chainId}`}
+                                  </span>
+                                  . Switch to <span className="font-mono">{invoiceNetworkName}</span>{' '}
+                                  (ID {invoiceChainId}) to pay.
+                                </p>
+                              </div>
                               <button
                                 type="button"
-                                onClick={() => weyvoraWallet.switchToSepolia()}
-                                className="px-2.5 py-1 rounded bg-[#A31C18] text-neutral-100 text-[10px] uppercase font-bold cursor-pointer"
+                                disabled={isSwitchingNetwork}
+                                onClick={() => void handleSwitchToInvoiceNetwork()}
+                                className="px-3 py-1.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 text-neutral-100 text-[10px] uppercase font-bold shrink-0 cursor-pointer"
                               >
-                                Switch to Sepolia
+                                {isSwitchingNetwork
+                                  ? 'Switching...'
+                                  : `Switch to ${invoiceNetwork?.shortName || `Chain ${invoiceChainId}`}`}
                               </button>
+                            </div>
+                          )}
+
+                          {/* Same-Symbol Different-Contract Warning Banner */}
+                          {matchResult.sameSymbolConflicts.length > 0 &&
+                            !matchResult.hasSufficientPrimaryBalance && (
+                              <div className="p-3 rounded-lg bg-[#171717] border border-amber-500/40 space-y-2 text-[11px]">
+                                <div className="flex items-start gap-2">
+                                  <AlertTriangle
+                                    size={14}
+                                    className="text-amber-400 shrink-0 mt-0.5"
+                                  />
+                                  <div className="space-y-1 text-neutral-200">
+                                    <p className="font-semibold text-amber-300">
+                                      Different {primaryToken.symbol} Contract Detected in Wallet
+                                    </p>
+                                    {matchResult.sameSymbolConflicts.map((conflict) => {
+                                      const isAcceptedAlt =
+                                        matchResult.acceptedAlternativesWithBalance.some(
+                                          (a) =>
+                                            a.token.contractAddress.toLowerCase() ===
+                                            conflict.token.contractAddress.toLowerCase()
+                                        );
+                                      return (
+                                        <div
+                                          key={conflict.token.id}
+                                          className="space-y-1 text-neutral-300 leading-relaxed"
+                                        >
+                                          <p>
+                                            Your wallet holds{' '}
+                                            <span className="font-mono font-semibold text-neutral-100">
+                                              {conflict.formattedBalance}{' '}
+                                              {conflict.token.onChainSymbol || conflict.token.symbol}
+                                            </span>{' '}
+                                            on contract{' '}
+                                            <span className="font-mono text-neutral-100">
+                                              {truncateHash(conflict.token.contractAddress)}
+                                            </span>{' '}
+                                            ({conflict.token.displayName}), which is a separate
+                                            contract from this invoice&apos;s requested{' '}
+                                            <span className="font-mono text-neutral-100">
+                                              {truncateHash(primaryToken.contractAddress)}
+                                            </span>
+                                            . Tokens from different contracts are not interchangeable.
+                                          </p>
+                                          {isAcceptedAlt && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setActivePaymentTokenId(conflict.token.id)
+                                              }
+                                              className="px-2.5 py-1 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 text-[10px] font-mono font-bold cursor-pointer"
+                                            >
+                                              Use Accepted {conflict.token.displayName} Instead
+                                            </button>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
                             )}
+
+                          {/* Real On-Chain Detected Wallet Token Balances */}
+                          <div className="pt-2 border-t border-[#171717] space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                                Detected Balances on {invoiceNetwork?.shortName || `Chain ${invoiceChainId}`}
+                              </span>
+                              {isDetectingBalances && (
+                                <span className="text-[10px] font-mono text-neutral-500">
+                                  Reading on-chain...
+                                </span>
+                              )}
+                            </div>
+
+                            {detectedBalances.length > 0 ? (
+                              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                {detectedBalances.map((entry) => {
+                                  const isPrimary =
+                                    entry.token.contractAddress.toLowerCase() ===
+                                    primaryToken.contractAddress.toLowerCase();
+                                  const isAccepted = acceptedTokenIdList.some(
+                                    (id) => id.toLowerCase() === entry.token.id.toLowerCase()
+                                  );
+                                  const isSelected =
+                                    entry.token.contractAddress.toLowerCase() ===
+                                    canonicalTokenAddress.toLowerCase();
+                                  const isAltSufficient =
+                                    !isPrimary &&
+                                    matchResult.acceptedAlternativesWithBalance.some(
+                                      (a) =>
+                                        a.token.contractAddress.toLowerCase() ===
+                                        entry.token.contractAddress.toLowerCase()
+                                    );
+                                  const statusLabel = entry.error
+                                    ? 'RPC Error'
+                                    : isPrimary
+                                    ? matchResult.hasSufficientPrimaryBalance
+                                      ? 'Sufficient'
+                                      : 'Insufficient'
+                                    : isAltSufficient
+                                    ? 'Accepted Alt'
+                                    : isAccepted
+                                    ? 'Accepted'
+                                    : 'Not Accepted';
+
+                                  return (
+                                    <div
+                                      key={entry.token.id}
+                                      className={`p-2 rounded border text-[10px] font-mono flex items-center justify-between gap-2 ${
+                                        isSelected
+                                          ? 'bg-[#171717] border-[#A31C18]/60'
+                                          : 'bg-[#171717]/40 border-[#171717]'
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-neutral-200 truncate">
+                                          {entry.token.displayName}
+                                        </p>
+                                        <p className="text-neutral-500 truncate">
+                                          {entry.token.tokenType === 'native'
+                                            ? 'Native'
+                                            : truncateHash(entry.token.contractAddress)}{' '}
+                                          · {VERIFICATION_LABELS[entry.token.verificationStatus]}
+                                        </p>
+                                      </div>
+                                      <div className="text-right shrink-0">
+                                        <p className="text-neutral-100 font-semibold">
+                                          {entry.formattedBalance}{' '}
+                                          {entry.token.onChainSymbol || entry.token.symbol}
+                                        </p>
+                                        <span
+                                          className={`text-[9px] ${
+                                            statusLabel === 'Sufficient' ||
+                                            statusLabel === 'Accepted Alt'
+                                              ? 'text-emerald-400'
+                                              : statusLabel === 'Insufficient' ||
+                                                statusLabel === 'RPC Error'
+                                              ? 'text-[#A31C18]'
+                                              : 'text-neutral-500'
+                                          }`}
+                                        >
+                                          {statusLabel}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : !isDetectingBalances ? (
+                              <p className="text-[10px] font-mono text-neutral-500 flex items-center gap-1.5">
+                                <Info size={11} />
+                                <span>No supported token balance data loaded yet.</span>
+                              </p>
+                            ) : null}
                           </div>
+
+                          {/* Exact Shortfall Warning for Selected Payment Token */}
+                          {isSelectedTokenShortfall && selectedTokenBalanceEntry && (
+                            <div className="p-2.5 rounded bg-[#171717] border border-[#A31C18]/50 text-[11px] font-mono text-neutral-200 leading-relaxed">
+                              Insufficient {effectiveToken} on{' '}
+                              {isEffectiveNative
+                                ? invoiceNetworkName
+                                : truncateHash(canonicalTokenAddress)}
+                              . Required:{' '}
+                              <span className="text-neutral-100 font-bold">
+                                {payableAmount} {effectiveToken}
+                              </span>{' '}
+                              · Available:{' '}
+                              <span className="text-neutral-100 font-bold">
+                                {selectedTokenBalanceEntry.formattedBalance}
+                              </span>
+                              {selectedTokenRequiredUnits.shortfallFormatted
+                                ? ` · Shortfall: ${selectedTokenRequiredUnits.shortfallFormatted}`
+                                : ''}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => weyvoraWallet.connect()}
+                          onClick={() => void weyvoraWallet.connect()}
                           className="w-full py-2.5 rounded bg-[#171717] hover:bg-[#171717]/80 border border-[#171717] text-xs font-semibold text-neutral-200 flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Wallet size={14} className="text-[#A31C18]" />
@@ -974,7 +1487,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                       processingState === 'submitting' ||
                       processingState === 'verifying' ||
                       ((paymentMode === 'blockchain' || isLiveSepoliaInvoice) &&
-                        Boolean(checkoutAddressError))
+                        (Boolean(checkoutAddressError) || isSelectedTokenShortfall))
                     }
                     className="w-full py-4 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 rounded-lg transition-all flex items-center justify-center gap-2 shadow-xl cursor-pointer"
                     style={{
@@ -1024,7 +1537,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
       {/* Global Bottom Security Note */}
       <footer className="py-4 border-t border-[#171717] text-center text-xs text-neutral-500 font-mono">
-        WEYVORA Enterprise Infrastructure · Ethereum Sepolia & USDC/USDT Checkout
+        WEYVORA Enterprise Infrastructure · Multi-Stablecoin &amp; Network-Aware Checkout
       </footer>
     </div>
   );

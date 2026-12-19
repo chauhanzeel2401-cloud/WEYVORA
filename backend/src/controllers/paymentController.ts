@@ -28,10 +28,17 @@ import {
 } from '../../database/schema/ledgerStore.ts';
 import {
   SEPOLIA_CONFIG,
-  SUPPORTED_TOKENS,
   validateAndNormalizeAddress,
 } from '../config/blockchain.ts';
-import { verifySepoliaTransactionOnChain } from '../services/blockchainVerifier.ts';
+import {
+  findRegistryTokenByAddress,
+  findRegistryTokenById,
+  getNetworkByChainId,
+  resolveDefaultTokenForSymbol,
+  verifyErc20ContractOnChain,
+  type RegistryToken,
+} from '../config/tokenRegistry.ts';
+import { verifyEvmTransactionOnChain } from '../services/blockchainVerifier.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
 export function createPaymentController() {
@@ -85,12 +92,120 @@ export function createPaymentController() {
           return;
         }
 
-        if (
-          updates.preferredToken !== undefined &&
-          !SUPPORTED_TOKENS.some((t) => t.symbol === String(updates.preferredToken))
-        ) {
-          res.status(400).json({ error: 'Unsupported settlement token.' });
-          return;
+        // Validate & re-verify merchant custom tokens on-chain before persisting
+        let validatedCustomTokens: RegistryToken[] | undefined = undefined;
+        if (updates.customTokens !== undefined) {
+          if (!Array.isArray(updates.customTokens)) {
+            res.status(400).json({ error: 'customTokens must be an array.' });
+            return;
+          }
+          const verifiedList: RegistryToken[] = [];
+          const seen = new Set<string>();
+          for (const entry of updates.customTokens as Array<Record<string, unknown>>) {
+            const chainId = Number(entry?.chainId);
+            const contractAddress = String(entry?.contractAddress || '').trim();
+            if (!getNetworkByChainId(chainId)) {
+              res.status(400).json({ error: `Unsupported chain ID ${chainId} in customTokens.` });
+              return;
+            }
+            const verified = await verifyErc20ContractOnChain(chainId, contractAddress);
+            if (!verified.ok) {
+              res.status(400).json({ error: verified.error });
+              return;
+            }
+            const key = `${verified.token.chainId}:${verified.token.contractAddress.toLowerCase()}`;
+            if (!verified.alreadyInRegistry && !seen.has(key)) {
+              seen.add(key);
+              verifiedList.push(verified.token);
+            }
+          }
+          validatedCustomTokens = verifiedList;
+          updates.customTokens = verifiedList;
+        }
+
+        const existingProfile = await getMerchantProfileForMode(mode);
+        const effectiveCustomTokens = (validatedCustomTokens ??
+          existingProfile.customTokens ??
+          []) as RegistryToken[];
+
+        if (updates.acceptedChainIds !== undefined) {
+          if (!Array.isArray(updates.acceptedChainIds) || updates.acceptedChainIds.length === 0) {
+            res.status(400).json({ error: 'At least one accepted blockchain network is required.' });
+            return;
+          }
+          const cleanedChains = Array.from(
+            new Set(
+              updates.acceptedChainIds
+                .map((c) => Number(c))
+                .filter((c) => Boolean(getNetworkByChainId(c)))
+            )
+          );
+          if (cleanedChains.length === 0) {
+            res.status(400).json({ error: 'No valid supported networks specified.' });
+            return;
+          }
+          updates.acceptedChainIds = cleanedChains;
+        }
+
+        if (updates.acceptedTokenIds !== undefined) {
+          if (!Array.isArray(updates.acceptedTokenIds) || updates.acceptedTokenIds.length === 0) {
+            res.status(400).json({ error: 'At least one accepted payment token is required.' });
+            return;
+          }
+          const cleanedTokens: string[] = [];
+          for (const rawId of updates.acceptedTokenIds) {
+            const match = findRegistryTokenById(String(rawId), effectiveCustomTokens);
+            if (!match) {
+              res.status(400).json({
+                error: `Token identifier "${String(rawId)}" is not in the verified registry.`,
+              });
+              return;
+            }
+            if (!cleanedTokens.includes(match.id)) {
+              cleanedTokens.push(match.id);
+            }
+          }
+          updates.acceptedTokenIds = cleanedTokens;
+        }
+
+        if (updates.defaultChainId !== undefined) {
+          const cid = Number(updates.defaultChainId);
+          if (!getNetworkByChainId(cid)) {
+            res.status(400).json({ error: `Unsupported default chain ID ${cid}.` });
+            return;
+          }
+          updates.defaultChainId = cid;
+        }
+
+        if (updates.defaultTokenId !== undefined) {
+          const match = findRegistryTokenById(
+            String(updates.defaultTokenId),
+            effectiveCustomTokens
+          );
+          if (!match) {
+            res.status(400).json({ error: 'Default settlement token must be a verified token.' });
+            return;
+          }
+          updates.defaultTokenId = match.id;
+          updates.preferredToken = match.symbol;
+          updates.defaultChainId = match.chainId;
+        } else if (updates.preferredToken !== undefined) {
+          const targetChain =
+            (updates.defaultChainId as number | undefined) ||
+            existingProfile.defaultChainId ||
+            SEPOLIA_CONFIG.chainId;
+          const match = resolveDefaultTokenForSymbol(
+            targetChain,
+            String(updates.preferredToken),
+            (updates.acceptedTokenIds as string[] | undefined) || existingProfile.acceptedTokenIds,
+            effectiveCustomTokens
+          );
+          if (!match) {
+            res.status(400).json({ error: 'Unsupported settlement token.' });
+            return;
+          }
+          updates.preferredToken = match.symbol;
+          updates.defaultTokenId = match.id;
         }
 
         const updatedProfile = await updateProfileInDb(mode, updates, req.user!.uid);
@@ -172,9 +287,31 @@ export function createPaymentController() {
           }
         }
 
-        const tokenConfig =
-          SUPPORTED_TOKENS.find((t) => t.symbol === record.tokenSymbol) || SUPPORTED_TOKENS[0];
         const profile = await getMerchantProfileForMode(mode);
+        const customTokens = (profile.customTokens || []) as RegistryToken[];
+        const targetChainId =
+          typeof record.chainId === 'number' && getNetworkByChainId(record.chainId)
+            ? record.chainId
+            : profile.defaultChainId || SEPOLIA_CONFIG.chainId;
+
+        const tokenConfig =
+          (record.tokenAddress
+            ? findRegistryTokenByAddress(targetChainId, record.tokenAddress, customTokens)
+            : null) ||
+          resolveDefaultTokenForSymbol(
+            targetChainId,
+            record.tokenSymbol,
+            profile.acceptedTokenIds,
+            customTokens
+          );
+
+        if (!tokenConfig) {
+          res.status(400).json({
+            error: `Token ${record.tokenSymbol} (${record.tokenAddress || 'unknown'}) is not verified on chain ID ${targetChainId}.`,
+          });
+          return;
+        }
+
         let authoritativeRecipient = profile.settlementAddress;
 
         let verification: OnChainVerificationOutput | null = null;
@@ -195,15 +332,16 @@ export function createPaymentController() {
           const tokenCheck = validateAndNormalizeAddress(
             tokenConfig.contractAddress,
             'Token contract address',
-            { allowZero: Boolean(tokenConfig.isNative) }
+            { allowZero: tokenConfig.tokenType === 'native' }
           );
           if (!tokenCheck.valid) {
             res.status(400).json({ error: tokenCheck.error });
             return;
           }
 
-          verification = await verifySepoliaTransactionOnChain({
+          verification = await verifyEvmTransactionOnChain({
             transactionHash: record.transactionHash,
+            expectedChainId: targetChainId,
             expectedRecipient: authoritativeRecipient,
             expectedAmount: record.amount,
             expectedTokenAddress: tokenCheck.address,
@@ -225,10 +363,11 @@ export function createPaymentController() {
         const sanitizedTx: PaymentRecord = {
           ...record,
           id: `pay-rec-${Date.now().toString().slice(-5)}-${Math.floor(Math.random() * 100)}`,
+          tokenSymbol: tokenConfig.symbol,
           tokenAddress: tokenConfig.contractAddress,
           payerAddress: payerCheck.valid ? payerCheck.address : record.payerAddress,
           recipientAddress: authoritativeRecipient,
-          chainId: SEPOLIA_CONFIG.chainId,
+          chainId: targetChainId,
           status: 'confirmed',
           submittedAt: new Date().toISOString(),
           confirmedAt: verification?.timestamp || record.confirmedAt || new Date().toISOString(),

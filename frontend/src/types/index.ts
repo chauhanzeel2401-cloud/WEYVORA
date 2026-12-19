@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { RegistryToken, TokenVerificationStatus } from '../config/tokenRegistry.ts';
+
 export type InvoiceStatus =
   | 'draft'
   | 'unpaid'
@@ -25,14 +27,17 @@ export type RefundStatus =
   | 'confirmed'
   | 'failed';
 
-export type SupportedTokenSymbol = 'USDC' | 'USDT' | 'DAI' | 'ETH';
+export type SupportedTokenSymbol = 'USDC' | 'USDT' | 'DAI' | 'ETH' | (string & {});
 
 export interface TokenConfig {
   symbol: SupportedTokenSymbol;
   name: string;
   decimals: number;
-  contractAddress: string; // Ethereum Sepolia testnet address
+  contractAddress: string;
   isNative?: boolean;
+  id?: string;
+  chainId?: number;
+  verificationStatus?: TokenVerificationStatus;
 }
 
 export interface NetworkConfig {
@@ -51,6 +56,11 @@ export interface BusinessProfile {
   displayCurrency: 'USD' | 'EUR' | 'GBP' | 'CAD';
   preferredToken: SupportedTokenSymbol;
   settlementAddress: string;
+  acceptedChainIds?: number[];
+  acceptedTokenIds?: string[];
+  customTokens?: RegistryToken[];
+  defaultChainId?: number;
+  defaultTokenId?: string;
   testnetMode: boolean; // true = Sepolia, false = Demo simulation
   createdAt: string;
 }
@@ -87,6 +97,10 @@ export interface Invoice {
   amount: number;
   tokenSymbol: SupportedTokenSymbol;
   tokenAddress: string;
+  tokenId?: string;
+  tokenDecimals?: number;
+  tokenVerificationStatus?: TokenVerificationStatus;
+  acceptedTokenIds?: string[];
   chainId?: number;
   network?: string;
   status: InvoiceStatus;

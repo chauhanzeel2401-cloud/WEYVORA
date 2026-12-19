@@ -16,46 +16,36 @@ import type {
   NetworkConfig,
 } from '../types/index.ts';
 
-export const SUPPORTED_TOKENS: TokenConfig[] = [
-  {
-    symbol: 'USDC' as SupportedTokenSymbol,
-    name: 'USD Coin (Testnet)',
-    decimals: 6,
-    contractAddress: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238',
-  },
-  {
-    symbol: 'USDT' as SupportedTokenSymbol,
-    name: 'Tether USD (Mock)',
-    decimals: 6,
-    contractAddress: '0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0',
-  },
-  {
-    symbol: 'DAI' as SupportedTokenSymbol,
-    name: 'Dai Stablecoin (Mock)',
-    decimals: 18,
-    contractAddress: '0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357',
-  },
-  {
-    symbol: 'ETH' as SupportedTokenSymbol,
-    name: 'Sepolia ETH (Native)',
-    decimals: 18,
-    contractAddress: '0x0000000000000000000000000000000000000000',
-    isNative: true,
-  },
-];
+import {
+  DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS,
+  DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS,
+  VERIFIED_TOKEN_REGISTRY,
+  getNetworkByChainId,
+} from '../config/tokenRegistry.ts';
 
-export const SEPOLIA_RPC_URLS: string[] = [
-  'https://ethereum-sepolia-rpc.publicnode.com',
-  'https://rpc.sepolia.org',
-  'https://1rpc.io/sepolia',
-];
+const SEPOLIA_NET = getNetworkByChainId(11155111)!;
+
+export const SUPPORTED_TOKENS: TokenConfig[] = VERIFIED_TOKEN_REGISTRY.filter(
+  (t) => t.chainId === 11155111 && (t.isDefaultForSymbol || t.symbol === 'ETH')
+).map((t) => ({
+  id: t.id,
+  chainId: t.chainId,
+  symbol: t.symbol as SupportedTokenSymbol,
+  name: t.displayName,
+  decimals: t.decimals,
+  contractAddress: t.contractAddress,
+  isNative: t.tokenType === 'native',
+  verificationStatus: t.verificationStatus,
+}));
+
+export const SEPOLIA_RPC_URLS: string[] = SEPOLIA_NET.rpcUrls;
 
 export const SEPOLIA_CONFIG: NetworkConfig = {
-  chainId: 11155111,
-  name: 'Ethereum Sepolia Testnet',
-  rpcUrl: SEPOLIA_RPC_URLS[0],
-  explorerUrl: 'https://sepolia.etherscan.io',
-  currencySymbol: 'ETH',
+  chainId: SEPOLIA_NET.chainId,
+  name: SEPOLIA_NET.name,
+  rpcUrl: SEPOLIA_NET.rpcUrls[0],
+  explorerUrl: SEPOLIA_NET.explorerUrl,
+  currencySymbol: SEPOLIA_NET.nativeCurrency.symbol,
 };
 
 export const DEFAULT_DEMO_PROFILE: BusinessProfile = {
@@ -66,6 +56,11 @@ export const DEFAULT_DEMO_PROFILE: BusinessProfile = {
   displayCurrency: 'USD',
   preferredToken: 'USDC',
   settlementAddress: '0x71C94829fabc77b820D328904728f321A8929112',
+  acceptedChainIds: [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS],
+  acceptedTokenIds: [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS],
+  customTokens: [],
+  defaultChainId: 11155111,
+  defaultTokenId: 'sepolia:usdc-circle',
   testnetMode: false,
   createdAt: '2026-09-15T08:00:00.000Z',
 };
@@ -78,6 +73,11 @@ export const DEFAULT_SEPOLIA_PROFILE: BusinessProfile = {
   displayCurrency: 'USD',
   preferredToken: 'USDC',
   settlementAddress: '0x71C94829fabc77b820D328904728f321A8929112',
+  acceptedChainIds: [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS],
+  acceptedTokenIds: [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS],
+  customTokens: [],
+  defaultChainId: 11155111,
+  defaultTokenId: 'sepolia:usdc-circle',
   testnetMode: true,
   createdAt: '2026-10-01T00:00:00.000Z',
 };

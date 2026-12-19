@@ -22,11 +22,19 @@ import {
 import { Invoice, InvoiceStatus, SupportedTokenSymbol, Customer } from '../../types/index.ts';
 import {
   weyvoraStorage,
-  SUPPORTED_TOKENS,
   type BackendConnectionStatus,
 } from '../../services/storage.ts';
+import {
+  DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS,
+  DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS,
+  SUPPORTED_NETWORKS,
+  VERIFICATION_LABELS,
+  getAllAvailableTokens,
+  getNetworkByChainId,
+  type RegistryToken,
+} from '../../config/tokenRegistry.ts';
 import { signInWithGoogle } from '../../lib/firebase.ts';
-import { formatCurrency, formatTokenAmount, truncateHash } from '../../utils/currency.ts';
+import { formatTokenAmount, truncateHash } from '../../utils/currency.ts';
 import { buildInvoicePaymentUrl } from '../../utils/routing.ts';
 import { calculateLineItemsTotal } from '../../services/invoiceRules.ts';
 import { exportInvoicesToCsv } from '../../services/csvExport.ts';
@@ -56,10 +64,17 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // New Invoice Form State
+  const initialProfile = weyvoraStorage.getProfile(activeMode);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [description, setDescription] = useState('');
-  const [selectedToken, setSelectedToken] = useState<SupportedTokenSymbol>('USDC');
+  const [selectedChainId, setSelectedChainId] = useState<number>(
+    initialProfile.defaultChainId || 11155111
+  );
+  const [selectedTokenId, setSelectedTokenId] = useState<string>(
+    initialProfile.defaultTokenId || 'sepolia:usdc-circle'
+  );
+  const [extraAcceptedTokenIds, setExtraAcceptedTokenIds] = useState<string[]>([]);
   const [dueDate, setDueDate] = useState('2026-11-15');
   const [notes, setNotes] = useState('');
   const [lineItems, setLineItems] = useState<{ id: string; description: string; quantity: number; unitPrice: number }[]>([
@@ -145,6 +160,30 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
   const lineItemsTotal = calculateLineItemsTotal(lineItems);
 
+  const merchantProfile = weyvoraStorage.getProfile(activeMode);
+  const acceptedChainIds = merchantProfile.acceptedChainIds?.length
+    ? merchantProfile.acceptedChainIds
+    : [...DEFAULT_SEPOLIA_ACCEPTED_CHAIN_IDS];
+  const acceptedTokenIds = merchantProfile.acceptedTokenIds?.length
+    ? merchantProfile.acceptedTokenIds
+    : [...DEFAULT_SEPOLIA_ACCEPTED_TOKEN_IDS];
+  const availableRegistryTokens = getAllAvailableTokens(merchantProfile.customTokens || []);
+  const availableNetworks = SUPPORTED_NETWORKS.filter((n) => acceptedChainIds.includes(n.chainId));
+  const tokensForSelectedNetwork: RegistryToken[] = availableRegistryTokens.filter(
+    (t) =>
+      t.chainId === selectedChainId &&
+      acceptedTokenIds.includes(t.id) &&
+      t.paymentSupported
+  );
+  const fallbackNetworkTokens = availableRegistryTokens.filter(
+    (t) => t.chainId === selectedChainId && t.paymentSupported
+  );
+  const selectableTokens =
+    tokensForSelectedNetwork.length > 0 ? tokensForSelectedNetwork : fallbackNetworkTokens;
+  const activeSelectedToken =
+    selectableTokens.find((t) => t.id === selectedTokenId) || selectableTokens[0];
+  const selectedToken: SupportedTokenSymbol = (activeSelectedToken?.symbol || 'USDC') as SupportedTokenSymbol;
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerEmail.trim() || !description.trim()) {
@@ -155,6 +194,10 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       setFormError('Total invoice amount must be greater than zero.');
       return;
     }
+    if (!activeSelectedToken) {
+      setFormError('Please select a verified payment token for this network.');
+      return;
+    }
 
     setIsSubmittingInvoice(true);
     setFormError(null);
@@ -163,8 +206,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       const existingCustomer = customers.find(
         (c) => c.email.toLowerCase() === customerEmail.trim().toLowerCase()
       );
-      const tokenConfig =
-        SUPPORTED_TOKENS.find((t) => t.symbol === selectedToken) || SUPPORTED_TOKENS[0];
+      const snapshotAcceptedIds = Array.from(
+        new Set([
+          activeSelectedToken.id,
+          ...extraAcceptedTokenIds.filter((id) =>
+            selectableTokens.some((tok) => tok.id === id)
+          ),
+        ])
+      );
 
       const { invoice: savedInvoice } = await weyvoraStorage.createInvoiceAsync(
         {
@@ -173,8 +222,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           customerEmail: customerEmail.trim(),
           description: description.trim(),
           amount: lineItemsTotal,
-          tokenSymbol: selectedToken,
-          tokenAddress: tokenConfig.contractAddress,
+          tokenSymbol: activeSelectedToken.symbol as SupportedTokenSymbol,
+          tokenAddress: activeSelectedToken.contractAddress,
+          tokenId: activeSelectedToken.id,
+          tokenDecimals: activeSelectedToken.decimals,
+          tokenVerificationStatus: activeSelectedToken.verificationStatus,
+          acceptedTokenIds: snapshotAcceptedIds,
+          chainId: activeSelectedToken.chainId,
+          network: activeSelectedToken.networkName,
           lineItems: lineItems.map((item) => ({
             ...item,
             total: item.quantity * item.unitPrice,
@@ -195,6 +250,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       setCustomerEmail('');
       setDescription('');
       setNotes('');
+      setExtraAcceptedTokenIds([]);
       setFormError(null);
       setSelectedInvoice(savedInvoice);
     } catch (err: unknown) {
@@ -444,6 +500,29 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
               </div>
             </div>
 
+            {/* Immutable Token & Network Snapshot */}
+            <div className="p-3 rounded bg-[#06110C] border border-[#171717] text-[11px] font-mono space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-400 uppercase">LOCKED SETTLEMENT SNAPSHOT</span>
+                {selectedInvoice.tokenVerificationStatus && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#171717] text-neutral-300">
+                    {VERIFICATION_LABELS[selectedInvoice.tokenVerificationStatus]}
+                  </span>
+                )}
+              </div>
+              <p className="text-neutral-200">
+                Network: {selectedInvoice.network || getNetworkByChainId(selectedInvoice.chainId)?.name || 'Ethereum Sepolia'} (Chain {selectedInvoice.chainId || 11155111})
+              </p>
+              <p className="text-neutral-300 break-all">
+                Token: {selectedInvoice.tokenSymbol} · {selectedInvoice.tokenAddress} ({selectedInvoice.tokenDecimals ?? 6} decimals)
+              </p>
+              {selectedInvoice.recipientAddress && (
+                <p className="text-neutral-400 break-all">
+                  Vault: {selectedInvoice.recipientAddress}
+                </p>
+              )}
+            </div>
+
             {/* Line Items Table */}
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-300 block mb-2">
@@ -617,18 +696,46 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
               />
             </div>
 
-            {/* Token & Due Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Network, Verified Token Contract & Due Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Settlement Token</label>
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">Network</label>
                 <select
-                  value={selectedToken}
-                  onChange={(e) => setSelectedToken(e.target.value as SupportedTokenSymbol)}
+                  value={selectedChainId}
+                  onChange={(e) => {
+                    const nextChain = Number(e.target.value);
+                    setSelectedChainId(nextChain);
+                    setExtraAcceptedTokenIds([]);
+                    const firstForChain = availableRegistryTokens.find(
+                      (t) => t.chainId === nextChain && acceptedTokenIds.includes(t.id)
+                    ) || availableRegistryTokens.find((t) => t.chainId === nextChain);
+                    if (firstForChain) setSelectedTokenId(firstForChain.id);
+                  }}
                   className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#A31C18]"
                 >
-                  {SUPPORTED_TOKENS.map((t) => (
-                    <option key={t.symbol} value={t.symbol}>
-                      {t.name} ({t.symbol})
+                  {(availableNetworks.length > 0 ? availableNetworks : SUPPORTED_NETWORKS).map((net) => (
+                    <option key={net.chainId} value={net.chainId}>
+                      {net.shortName} ({net.chainId})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                  Primary Settlement Token
+                </label>
+                <select
+                  value={activeSelectedToken?.id || ''}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedTokenId(nextId);
+                    setExtraAcceptedTokenIds((prev) => prev.filter((id) => id !== nextId));
+                  }}
+                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                >
+                  {selectableTokens.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.displayName} · {t.tokenType === 'native' ? 'Native' : truncateHash(t.contractAddress)}
                     </option>
                   ))}
                 </select>
@@ -643,6 +750,55 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 />
               </div>
             </div>
+
+            {activeSelectedToken && (
+              <div className="p-2.5 rounded bg-[#06110C] border border-[#171717] text-[11px] font-mono text-neutral-400 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    Contract: <span className="text-neutral-200">{activeSelectedToken.contractAddress}</span>
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#171717] text-neutral-300 shrink-0">
+                    {VERIFICATION_LABELS[activeSelectedToken.verificationStatus]} · {activeSelectedToken.decimals} dec
+                  </span>
+                </div>
+                {selectableTokens.length > 1 && (
+                  <div className="pt-1.5 border-t border-[#171717] space-y-1">
+                    <span className="text-[10px] text-neutral-400 block">
+                      Optional: also allow customers to pay this invoice using:
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {selectableTokens
+                        .filter((t) => t.id !== activeSelectedToken.id)
+                        .map((alt) => {
+                          const enabled = extraAcceptedTokenIds.includes(alt.id);
+                          return (
+                            <label
+                              key={alt.id}
+                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#171717] text-[10px] text-neutral-200 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={enabled}
+                                onChange={() =>
+                                  setExtraAcceptedTokenIds((prev) =>
+                                    prev.includes(alt.id)
+                                      ? prev.filter((id) => id !== alt.id)
+                                      : [...prev, alt.id]
+                                  )
+                                }
+                                className="accent-[#A31C18]"
+                              />
+                              <span>
+                                {alt.symbol} ({truncateHash(alt.contractAddress)})
+                              </span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Line Items Editor */}
             <div className="space-y-2 pt-2">

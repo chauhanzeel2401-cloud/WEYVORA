@@ -10,6 +10,7 @@ import { createHealthController } from '../controllers/healthController.ts';
 import { createInvoiceController } from '../controllers/invoiceController.ts';
 import { createPaymentController } from '../controllers/paymentController.ts';
 import { createRefundController } from '../controllers/refundController.ts';
+import { createTokenController } from '../controllers/tokenController.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { handleSseEvents } from '../services/sseService.ts';
 
@@ -21,12 +22,15 @@ export function createApiRouter(allowedOrigins: Set<string>): Router {
   const invoiceController = createInvoiceController();
   const paymentController = createPaymentController();
   const refundController = createRefundController();
+  const tokenController = createTokenController();
 
-  // Public real-time SSE signal & healthcheck
+  // Public real-time SSE signal, healthcheck, and verified token registry
   router.get('/events', handleSseEvents);
   router.get('/health', healthController.getHealth);
+  router.get('/tokens/registry', tokenController.getRegistry);
 
   // Authenticated merchant session & dashboard endpoints (Firebase ID token required)
+  router.post('/tokens/verify', requireAuth, tokenController.verifyCustomToken);
   router.get('/auth/me', requireAuth, authController.getSession);
   router.post('/auth/register-merchant', requireAuth, authController.registerMerchant);
   router.get('/state', requireAuth, healthController.getState);

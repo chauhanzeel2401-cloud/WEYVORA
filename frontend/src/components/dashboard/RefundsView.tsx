@@ -16,7 +16,8 @@ import {
   DollarSign,
 } from 'lucide-react';
 import { RefundRecord, PaymentRecord } from '../../types/index.ts';
-import { weyvoraStorage, SUPPORTED_TOKENS } from '../../services/storage.ts';
+import { weyvoraStorage } from '../../services/storage.ts';
+import { findRegistryTokenByAddress, getNetworkByChainId } from '../../config/tokenRegistry.ts';
 import { weyvoraWallet } from '../../services/walletService.ts';
 import { validateRefundEligibility } from '../../services/refundRules.ts';
 import { formatCurrency, formatTokenAmount, truncateHash } from '../../utils/currency.ts';
@@ -116,21 +117,32 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
           return;
         }
       }
-      if (!walletState.isSepolia) {
-        const switched = await weyvoraWallet.switchToSepolia();
+      const targetChainId = selectedPayment.chainId || 11155111;
+      const targetNetwork = getNetworkByChainId(targetChainId);
+      const currentWallet = weyvoraWallet.getState();
+      if (currentWallet.chainId !== targetChainId) {
+        const switched = await weyvoraWallet.switchNetwork(targetChainId);
         if (!switched) {
-          setFormError('Please switch MetaMask network to Ethereum Sepolia Testnet.');
+          setFormError(
+            `Please switch MetaMask network to ${targetNetwork?.name || `Chain ${targetChainId}`}.`
+          );
           setIsSubmitting(false);
           return;
         }
       }
 
-      const tokenConfig = SUPPORTED_TOKENS.find((t) => t.symbol === selectedPayment.tokenSymbol);
-      const txRes = await weyvoraWallet.submitSepoliaRefund(
+      const merchantCustomTokens = weyvoraStorage.getProfile('sepolia').customTokens || [];
+      const tokenConfig = findRegistryTokenByAddress(
+        targetChainId,
+        selectedPayment.tokenAddress,
+        merchantCustomTokens
+      );
+      const txRes = await weyvoraWallet.submitSepoliaPayment(
         selectedPayment.payerAddress,
         amountNum.toString(),
         selectedPayment.tokenAddress,
-        tokenConfig?.decimals ?? 6
+        tokenConfig?.decimals ?? 6,
+        targetChainId
       );
 
       if (!txRes.success || !txRes.txHash) {

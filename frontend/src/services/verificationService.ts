@@ -5,8 +5,12 @@
 
 import { ethers } from 'ethers';
 import { SEPOLIA_CONFIG } from './storage.ts';
-import { SEPOLIA_RPC_URLS } from './defaultData.ts';
 import { validateAndNormalizeAddress } from '../utils/address.ts';
+import {
+  findRegistryTokenByAddress,
+  getNetworkByChainId,
+  safeParseTokenUnits,
+} from '../config/tokenRegistry.ts';
 
 export interface VerificationCheckParams {
   transactionHash: string;
@@ -45,12 +49,13 @@ class WeyvoraVerificationService {
     this.processedHashes.add(txHash.toLowerCase());
   }
 
-  private resolveDecimals(tokenAddress: string, explicitDecimals?: number): number {
+  private resolveDecimals(
+    chainId: number,
+    tokenAddress: string,
+    explicitDecimals?: number
+  ): number {
     if (typeof explicitDecimals === 'number') return explicitDecimals;
-    return tokenAddress.toLowerCase() === '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238' ||
-      tokenAddress.toLowerCase() === '0xaa8e23fb1079ea71e0a56f48a2aa51851d8433d0'
-      ? 6
-      : 18;
+    return findRegistryTokenByAddress(chainId, tokenAddress)?.decimals ?? 18;
   }
 
   /**
@@ -89,12 +94,13 @@ class WeyvoraVerificationService {
       };
     }
 
-    // ETHEREUM SEPOLIA ON-CHAIN VERIFICATION
-    if (expectedChainId !== SEPOLIA_CONFIG.chainId) {
+    // MULTI-NETWORK ON-CHAIN VERIFICATION
+    const targetNetwork = getNetworkByChainId(expectedChainId);
+    if (!targetNetwork) {
       return {
         verified: false,
         status: 'failed',
-        reason: `Chain ID mismatch: expected Ethereum Sepolia (${SEPOLIA_CONFIG.chainId}) but got ${expectedChainId}`,
+        reason: `Unsupported blockchain network (Chain ID ${expectedChainId}).`,
         confirmations: 0,
       };
     }
@@ -130,16 +136,17 @@ class WeyvoraVerificationService {
     const canonicalRecipient = recipientCheck.address;
     const canonicalTokenAddress = tokenCheck.address;
 
-    // Try injected Sepolia provider first if available, then fallback public RPCs
+    // Try injected provider first if already on the exact target network
     if (typeof window !== 'undefined') {
       const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
       if (eth) {
         try {
           const browserProvider = new ethers.BrowserProvider(eth);
           const network = await browserProvider.getNetwork();
-          if (Number(network.chainId) === SEPOLIA_CONFIG.chainId) {
+          if (Number(network.chainId) === expectedChainId) {
             return await this.verifyWithProvider(browserProvider, {
               transactionHash,
+              expectedChainId,
               expectedRecipient: canonicalRecipient,
               expectedAmount,
               expectedTokenAddress: canonicalTokenAddress,
@@ -147,19 +154,20 @@ class WeyvoraVerificationService {
             });
           }
         } catch {
-          // Fall through to public Sepolia RPCs
+          // Fall through to public RPCs for targetNetwork
         }
       }
     }
 
-    let lastError = 'RPC verification lookup failed.';
-    for (const rpcUrl of SEPOLIA_RPC_URLS) {
+    let lastError = `RPC verification lookup failed on ${targetNetwork.name}.`;
+    for (const rpcUrl of targetNetwork.rpcUrls) {
       try {
-        const provider = new ethers.JsonRpcProvider(rpcUrl, SEPOLIA_CONFIG.chainId, {
+        const provider = new ethers.JsonRpcProvider(rpcUrl, targetNetwork.chainId, {
           staticNetwork: true,
         });
         const result = await this.verifyWithProvider(provider, {
           transactionHash,
+          expectedChainId,
           expectedRecipient: canonicalRecipient,
           expectedAmount,
           expectedTokenAddress: canonicalTokenAddress,
@@ -186,6 +194,7 @@ class WeyvoraVerificationService {
     provider: ethers.Provider,
     params: {
       transactionHash: string;
+      expectedChainId: number;
       expectedRecipient: string;
       expectedAmount: number;
       expectedTokenAddress: string;
@@ -194,6 +203,7 @@ class WeyvoraVerificationService {
   ): Promise<VerificationResult> {
     const {
       transactionHash,
+      expectedChainId,
       expectedRecipient,
       expectedAmount,
       expectedTokenAddress,
@@ -228,8 +238,17 @@ class WeyvoraVerificationService {
 
     const normalizedRecipient = expectedRecipient.toLowerCase();
     const normalizedToken = expectedTokenAddress.toLowerCase();
-    const decimals = this.resolveDecimals(expectedTokenAddress, expectedDecimals);
-    const expectedUnits = ethers.parseUnits(expectedAmount.toString(), decimals);
+    const decimals = this.resolveDecimals(expectedChainId, expectedTokenAddress, expectedDecimals);
+    const expectedUnits = safeParseTokenUnits(expectedAmount, decimals);
+    if (expectedUnits === null || expectedUnits <= 0n) {
+      return {
+        verified: false,
+        status: 'failed',
+        reason: 'Invalid expected payment amount or token decimal precision.',
+        blockNumber: receipt.blockNumber,
+        confirmations: 0,
+      };
+    }
 
     if (normalizedToken === ZERO_ADDRESS) {
       // Native Sepolia ETH transfer verification
