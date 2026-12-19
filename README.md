@@ -995,7 +995,7 @@ Contributions that preserve WEYVORA's existing architecture and safety invariant
 
 ## 23. License
 
-WEYVORA is licensed under the [MIT License](./LICENSE).
+WEYVORA is licensed under the [MIT License](./LICENSE). 
 
 ---
 
