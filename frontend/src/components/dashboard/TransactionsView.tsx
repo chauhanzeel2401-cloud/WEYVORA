@@ -76,35 +76,35 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   return (
     <div className="space-y-6 text-left">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#171717]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
         <div>
-          <h1 className="text-xl font-bold text-neutral-100 tracking-tight">
+          <h1 className="text-xl font-bold text-[#F3F8FA] tracking-tight">
             Transaction Explorer & Settlements
           </h1>
-          <p className="text-xs text-neutral-400 mt-0.5">
+          <p className="text-xs text-[#CDE0E8]/65 mt-0.5">
             Cryptographic audit trail of verified stablecoin transfers on Ethereum Sepolia & Demo simulator.
           </p>
         </div>
 
         <button
           onClick={() => exportTransactionsToCsv(filtered)}
-          className="px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-neutral-100 bg-[#171717] border border-[#171717] rounded flex items-center gap-1.5 transition-colors shrink-0"
+          className="px-3.5 py-2 text-xs font-semibold glass-btn-ghost rounded-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
-          <FileDown size={14} />
+          <FileDown size={14} className="text-[#1686A8]" />
           <span>Export Transactions CSV</span>
         </button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-[#171717] p-3 rounded-lg border border-[#171717]">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 glass-surface p-3 rounded-2xl">
         <div className="sm:col-span-6 relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#CDE0E8]/55" />
           <input
             type="text"
             placeholder="Search by transaction hash, invoice reference, or customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-xs bg-[#06110C] border border-[#171717] rounded text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-[#A31C18]"
+            className="w-full pl-9 pr-4 py-1.5 text-xs glass-input rounded-lg"
           />
         </div>
 
@@ -112,7 +112,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full text-xs bg-[#06110C] border border-[#171717] rounded px-3 py-1.5 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+            className="w-full text-xs glass-input rounded-lg px-3 py-1.5"
           >
             <option value="all">All Statuses ({transactions.length})</option>
             <option value="confirmed">Confirmed</option>
@@ -126,7 +126,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <select
             value={tokenFilter}
             onChange={(e) => setTokenFilter(e.target.value)}
-            className="w-full text-xs bg-[#06110C] border border-[#171717] rounded px-3 py-1.5 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+            className="w-full text-xs glass-input rounded-lg px-3 py-1.5"
           >
             <option value="all">All Tokens</option>
             <option value="USDC">USDC</option>
@@ -138,11 +138,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Transactions Table */}
-      <div className="bg-[#171717] border border-[#171717] rounded-xl overflow-hidden shadow-xl">
+      <div className="glass-surface rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-[#06110C] text-neutral-400 font-mono text-[11px] bg-[#171717]">
+              <tr className="border-b border-white/10 text-[#CDE0E8]/60 font-mono text-[11px] bg-white/[0.03]">
                 <th className="py-3.5 px-4">TX HASH</th>
                 <th className="py-3.5 px-4">INVOICE ID</th>
                 <th className="py-3.5 px-4">CUSTOMER</th>
@@ -153,32 +153,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <th className="py-3.5 px-4 text-right">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#06110C] font-mono">
+            <tbody className="divide-y divide-white/[0.07] font-mono">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-neutral-400 font-sans">
-                    <p className="text-sm font-semibold">No transactions found.</p>
+                  <td colSpan={8} className="py-12 text-center text-[#CDE0E8]/60 font-sans">
+                    <p className="text-sm font-semibold text-[#E8F1F5]">No transactions found.</p>
                   </td>
                 </tr>
               ) : (
                 filtered.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-[#06110C]/60 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-neutral-200">
+                  <tr key={tx.id} className="hover:bg-[#1686A8]/[0.08] transition-colors">
+                    <td className="py-3.5 px-4 font-bold text-[#F3F8FA]">
                       <div className="flex items-center gap-1.5">
                         <span title={tx.transactionHash}>{truncateHash(tx.transactionHash)}</span>
                         <button
                           onClick={() => handleCopy(tx.transactionHash)}
-                          className="text-neutral-500 hover:text-neutral-200 p-0.5"
+                          className="text-[#CDE0E8]/55 hover:text-[#1686A8] p-0.5 transition-colors cursor-pointer"
                           title="Copy hash"
                           aria-label={`Copy transaction hash ${tx.transactionHash}`}
                         >
-                          {copiedHash === tx.transactionHash ? <Check size={11} className="text-neutral-200" /> : <Copy size={11} />}
+                          {copiedHash === tx.transactionHash ? <Check size={11} className="text-[#1686A8]" /> : <Copy size={11} />}
                         </button>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-neutral-300 font-bold">{tx.invoiceId}</td>
-                    <td className="py-3.5 px-4 font-sans text-neutral-200">{tx.customerName}</td>
-                    <td className="py-3.5 px-4 font-bold text-neutral-100 tabular-nums">
+                    <td className="py-3.5 px-4 text-[#E8F1F5] font-bold">{tx.invoiceId}</td>
+                    <td className="py-3.5 px-4 font-sans text-[#E8F1F5]">{tx.customerName}</td>
+                    <td className="py-3.5 px-4 font-bold text-[#F3F8FA] tabular-nums">
                       {formatTokenAmount(tx.amount, tx.tokenSymbol)}
                     </td>
                     <td className="py-3.5 px-4">
@@ -186,16 +186,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded uppercase ${
+                        className={`text-[10px] px-2 py-0.5 rounded-md uppercase ${
                           tx.mode === 'blockchain'
-                            ? 'bg-[#06110C] text-neutral-200 border border-[#A31C18]/40'
-                            : 'bg-[#171717] text-neutral-400 border border-[#171717]'
+                            ? 'glass-tint-teal text-[#E8F1F5]'
+                            : 'glass-tint-cocoa text-[#F4E6DC]'
                         }`}
                       >
                         {tx.mode === 'blockchain' ? 'Sepolia EVM' : 'Simulation'}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-neutral-400">
+                    <td className="py-3.5 px-4 text-[#CDE0E8]/65">
                       {new Date(tx.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })},{' '}
                       {new Date(tx.submittedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     </td>
@@ -203,7 +203,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => setSelectedTx(tx)}
-                          className="p-1.5 rounded text-neutral-400 hover:text-neutral-100 hover:bg-[#06110C] transition-colors"
+                          className="p-1.5 rounded-lg text-[#CDE0E8]/65 hover:text-[#F3F8FA] hover:bg-white/10 transition-colors cursor-pointer"
                           title="View Details"
                           aria-label={`View transaction ${tx.id}`}
                         >
@@ -215,7 +215,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             href={`https://sepolia.etherscan.io/tx/${tx.transactionHash}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded text-neutral-400 hover:text-[#A31C18] hover:bg-[#06110C] transition-colors"
+                            className="p-1.5 rounded-lg text-[#CDE0E8]/65 hover:text-[#1686A8] hover:bg-[#1686A8]/15 transition-colors"
                             title="Open on Sepolia Etherscan"
                             aria-label={`Open transaction ${tx.id} on Sepolia Etherscan`}
                           >
@@ -243,14 +243,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         >
           <div className="space-y-6 text-xs">
             {/* Amount & Status Card */}
-            <div className="p-4 rounded-lg bg-[#06110C] border border-[#171717] flex items-center justify-between">
+            <div className="p-4 rounded-xl glass-inset flex items-center justify-between">
               <div>
-                <span className="text-[10px] uppercase font-mono text-neutral-400 block">Settled Amount</span>
-                <span className="text-2xl font-bold font-mono text-neutral-100">
+                <span className="text-[10px] uppercase font-mono text-[#CDE0E8]/60 block">Settled Amount</span>
+                <span className="text-2xl font-bold font-mono text-[#F3F8FA]">
                   {formatTokenAmount(selectedTx.amount, selectedTx.tokenSymbol)}
                 </span>
                 {selectedTx.refundedAmount > 0 && (
-                  <span className="text-xs font-mono text-[#A31C18] block mt-0.5">
+                  <span className="text-xs font-mono text-[#D71927] block mt-0.5">
                     ({selectedTx.refundedAmount} {selectedTx.tokenSymbol} refunded)
                   </span>
                 )}
@@ -260,13 +260,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
             {/* Cryptographic breakdown */}
             <div className="space-y-3 font-mono">
-              <div className="p-3 rounded bg-[#06110C] border border-[#171717] space-y-2">
-                <span className="text-neutral-400 text-[10px] uppercase block">TRANSACTION HASH</span>
-                <div className="flex items-center justify-between text-neutral-200">
+              <div className="p-3 rounded-xl glass-inset space-y-2">
+                <span className="text-[#CDE0E8]/60 text-[10px] uppercase block">TRANSACTION HASH</span>
+                <div className="flex items-center justify-between text-[#E8F1F5]">
                   <span className="break-all">{selectedTx.transactionHash}</span>
                   <button
                     onClick={() => handleCopy(selectedTx.transactionHash)}
-                    className="p-1 text-neutral-400 hover:text-neutral-100 shrink-0 ml-2"
+                    className="p-1 text-[#CDE0E8]/60 hover:text-[#1686A8] shrink-0 ml-2 transition-colors cursor-pointer"
                   >
                     <Copy size={13} />
                   </button>
@@ -274,42 +274,42 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717]">
-                  <span className="text-neutral-400 text-[10px] uppercase block mb-1">PAYER ADDRESS</span>
-                  <p className="text-neutral-200 truncate">{selectedTx.payerAddress}</p>
+                <div className="p-3 rounded-xl glass-inset">
+                  <span className="text-[#CDE0E8]/60 text-[10px] uppercase block mb-1">PAYER ADDRESS</span>
+                  <p className="text-[#E8F1F5] truncate">{selectedTx.payerAddress}</p>
                 </div>
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717]">
-                  <span className="text-neutral-400 text-[10px] uppercase block mb-1">RECIPIENT VAULT</span>
-                  <p className="text-neutral-200 truncate">{selectedTx.recipientAddress}</p>
+                <div className="p-3 rounded-xl glass-inset">
+                  <span className="text-[#CDE0E8]/60 text-[10px] uppercase block mb-1">RECIPIENT VAULT</span>
+                  <p className="text-[#E8F1F5] truncate">{selectedTx.recipientAddress}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717]">
-                  <span className="text-neutral-400 text-[10px] uppercase block mb-1">NETWORK CHAIN ID</span>
-                  <p className="text-neutral-200">{selectedTx.chainId} (Sepolia)</p>
+                <div className="p-3 rounded-xl glass-inset">
+                  <span className="text-[#CDE0E8]/60 text-[10px] uppercase block mb-1">NETWORK CHAIN ID</span>
+                  <p className="text-[#E8F1F5]">{selectedTx.chainId} (Sepolia)</p>
                 </div>
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717]">
-                  <span className="text-neutral-400 text-[10px] uppercase block mb-1">BLOCK NUMBER</span>
-                  <p className="text-neutral-200">{selectedTx.blockNumber || 6831002}</p>
+                <div className="p-3 rounded-xl glass-inset">
+                  <span className="text-[#CDE0E8]/60 text-[10px] uppercase block mb-1">BLOCK NUMBER</span>
+                  <p className="text-[#E8F1F5]">{selectedTx.blockNumber || 6831002}</p>
                 </div>
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717]">
-                  <span className="text-neutral-400 text-[10px] uppercase block mb-1">TOKEN CONTRACT</span>
-                  <p className="text-neutral-200 truncate">{truncateHash(selectedTx.tokenAddress)}</p>
+                <div className="p-3 rounded-xl glass-inset">
+                  <span className="text-[#CDE0E8]/60 text-[10px] uppercase block mb-1">TOKEN CONTRACT</span>
+                  <p className="text-[#E8F1F5] truncate">{truncateHash(selectedTx.tokenAddress)}</p>
                 </div>
               </div>
             </div>
 
             {/* Narrative Explanation (requirement: explain what happened in understandable language) */}
-            <div className="p-4 rounded-lg bg-[#06110C] border border-[#171717] space-y-2">
-              <span className="text-xs font-semibold text-neutral-200 flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-[#A31C18]" />
+            <div className="p-4 rounded-xl glass-tint-teal space-y-2">
+              <span className="text-xs font-semibold text-[#F3F8FA] flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-[#1686A8]" />
                 <span>Verification Audit Summary</span>
               </span>
-              <p className="text-xs text-neutral-300 leading-relaxed">
-                Customer <span className="font-semibold text-neutral-100">{selectedTx.customerName}</span> authorized transfer of{' '}
-                <span className="font-semibold text-neutral-100">{selectedTx.amount} {selectedTx.tokenSymbol}</span> to fulfill invoice{' '}
-                <span className="font-mono font-semibold text-neutral-100">{selectedTx.invoiceId}</span>. The verification engine confirmed receipt status and verified token contract balances on Ethereum Sepolia block #{selectedTx.blockNumber || 6831002} with zero transaction reverts.
+              <p className="text-xs text-[#E8F1F5]/85 leading-relaxed">
+                Customer <span className="font-semibold text-[#F3F8FA]">{selectedTx.customerName}</span> authorized transfer of{' '}
+                <span className="font-semibold text-[#F3F8FA]">{selectedTx.amount} {selectedTx.tokenSymbol}</span> to fulfill invoice{' '}
+                <span className="font-mono font-semibold text-[#F3F8FA]">{selectedTx.invoiceId}</span>. The verification engine confirmed receipt status and verified token contract balances on Ethereum Sepolia block #{selectedTx.blockNumber || 6831002} with zero transaction reverts.
               </p>
             </div>
 
@@ -321,9 +321,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     setSelectedTx(null);
                     onInitiateRefund(selectedTx.id);
                   }}
-                  className="px-3.5 py-2 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18] text-neutral-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  className="px-3.5 py-2 rounded-lg glass-tint-crimson hover:bg-[#D71927]/25 text-[#F3F8FA] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <RotateCcw size={13} className="text-[#A31C18]" />
+                  <RotateCcw size={13} className="text-[#D71927]" />
                   <span>Initiate Refund for this Transaction</span>
                 </button>
               )}
@@ -333,10 +333,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   href={`https://sepolia.etherscan.io/tx/${selectedTx.transactionHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 rounded bg-[#171717] text-neutral-200 hover:text-neutral-100 text-xs font-mono flex items-center gap-1.5 ml-auto border border-[#171717]"
+                  className="px-4 py-2 rounded-lg glass-btn-ghost text-xs font-mono flex items-center gap-1.5 ml-auto"
                 >
                   <span>Open Sepolia Etherscan</span>
-                  <ExternalLink size={13} />
+                  <ExternalLink size={13} className="text-[#1686A8]" />
                 </a>
               )}
             </div>

@@ -186,7 +186,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#06110C] text-neutral-100 flex flex-col font-sans selection:bg-[#A31C18] selection:text-white">
+    <div className="min-h-screen weyvora-backdrop text-[#F3F8FA] flex flex-col font-sans selection:bg-[#1686A8] selection:text-white">
       {/* 1. PUBLIC WEBSITE VIEW */}
       {currentView === 'website' && (
         <div className="flex-1 flex flex-col">

@@ -119,19 +119,19 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
   return (
     <div className="space-y-6 text-left">
       {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#171717]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/12">
         <div>
-          <h1 className="text-xl font-bold text-neutral-100 tracking-tight">
+          <h1 className="text-xl font-bold text-[#F3F8FA] tracking-tight">
             Shareable Payment Links
           </h1>
-          <p className="text-xs text-neutral-400 mt-0.5">
+          <p className="text-xs text-[#CDE0E8]/75 mt-0.5">
             Instant reusable checkout URLs for e-commerce, donations, and direct customer billing.
           </p>
         </div>
 
         <button
           onClick={() => setIsCreateOpen(true)}
-          className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 rounded transition-all flex items-center gap-1.5 shadow-md cursor-pointer shrink-0"
+          className="px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg glass-btn-primary flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <Plus size={14} />
           <span>Create Payment Link</span>
@@ -139,25 +139,25 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
       </div>
 
       {/* Search */}
-      <div className="relative bg-[#171717] p-3 rounded-lg border border-[#171717]">
-        <Search size={14} className="absolute left-6 top-1/2 -translate-y-1/2 text-neutral-400" />
+      <div className="relative glass-surface p-3 rounded-xl">
+        <Search size={14} className="absolute left-6 top-1/2 -translate-y-1/2 text-[#1686A8]" />
         <input
           type="text"
           placeholder="Search links by title, ID, or description..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-1.5 text-xs bg-[#06110C] border border-[#171717] rounded text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-[#A31C18]"
+          className="w-full pl-9 pr-4 py-2 text-xs glass-input rounded-lg"
         />
       </div>
 
       {/* Links Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredLinks.length === 0 ? (
-          <div className="col-span-full py-16 text-center text-neutral-400 bg-[#171717] rounded-xl border border-[#171717] space-y-2">
-            <p className="text-sm font-semibold text-neutral-300">
+          <div className="col-span-full py-16 text-center text-[#CDE0E8]/75 glass-surface rounded-2xl space-y-2">
+            <p className="text-sm font-semibold text-[#F3F8FA]">
               {links.length === 0 ? 'No payment links created yet.' : 'No payment links matching search.'}
             </p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[#CDE0E8]/65">
               {links.length === 0
                 ? (activeMode === 'sepolia'
                     ? 'Generate a direct checkout link for Sepolia testnet collections.'
@@ -169,21 +169,21 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
           filteredLinks.map((link) => (
             <div
               key={link.id}
-              className={`p-6 rounded-xl border flex flex-col justify-between transition-all ${
+              className={`p-6 rounded-2xl flex flex-col justify-between transition-all ${
                 link.isActive
-                  ? 'bg-[#171717] border-[#171717] shadow-xl'
-                  : 'bg-[#06110C] border-[#171717] opacity-60'
+                  ? 'glass-card glass-card-hover'
+                  : 'glass-inset opacity-65'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between pb-3 border-b border-[#06110C]">
+                <div className="flex items-center justify-between pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-neutral-300">{link.id}</span>
+                    <span className="text-xs font-mono font-bold text-[#F3F8FA]">{link.id}</span>
                     <span
-                      className={`text-[10px] uppercase font-mono px-2 py-0.5 rounded ${
+                      className={`text-[10px] uppercase font-mono px-2 py-0.5 rounded-md ${
                         link.isActive
-                          ? 'bg-[#06110C] text-neutral-200 border border-[#171717]'
-                          : 'bg-[#171717] text-neutral-500'
+                          ? 'glass-tint-teal text-[#E6F6FB]'
+                          : 'bg-white/[0.06] text-[#CDE0E8]/60 border border-white/10'
                       }`}
                     >
                       {link.isActive ? 'Active' : 'Disabled'}
@@ -193,8 +193,10 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                   <button
                     onClick={() => handleToggleActive(link.id)}
                     title={link.isActive ? 'Deactivate link' : 'Activate link'}
-                    className={`p-1.5 rounded transition-colors ${
-                      link.isActive ? 'text-neutral-300 hover:text-[#A31C18]' : 'text-neutral-500 hover:text-neutral-200'
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                      link.isActive
+                        ? 'text-[#1686A8] hover:text-[#D71927] hover:bg-white/10'
+                        : 'text-[#CDE0E8]/55 hover:text-[#1686A8] hover:bg-white/10'
                     }`}
                   >
                     <Power size={14} />
@@ -202,37 +204,37 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                 </div>
 
                 <div className="mt-4">
-                  <h3 className="text-base font-bold text-neutral-100">{link.title}</h3>
-                  <p className="text-xs text-neutral-400 mt-1 line-clamp-2 leading-relaxed">
+                  <h3 className="text-base font-bold text-[#F3F8FA]">{link.title}</h3>
+                  <p className="text-xs text-[#CDE0E8]/75 mt-1 line-clamp-2 leading-relaxed">
                     {link.description}
                   </p>
                 </div>
 
-                <div className="mt-5 p-3 rounded bg-[#06110C] border border-[#171717] flex items-baseline justify-between font-mono">
-                  <span className="text-xs text-neutral-400">Target Amount</span>
-                  <span className="text-sm font-bold text-neutral-100">
+                <div className="mt-5 p-3 rounded-xl glass-inset flex items-baseline justify-between font-mono">
+                  <span className="text-xs text-[#CDE0E8]/72">Target Amount</span>
+                  <span className="text-sm font-bold text-[#1686A8]">
                     {link.allowCustomAmount ? 'Customer Chooses' : `${link.amount} ${link.tokenSymbol}`}
                   </span>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-[11px] font-mono text-neutral-400">
+                <div className="mt-3 flex items-center justify-between text-[11px] font-mono text-[#CDE0E8]/70">
                   <span>{link.timesUsed} settlements</span>
                   <span>{link.totalCollected} {link.tokenSymbol} total</span>
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-[#06110C] flex items-center justify-between gap-2">
+              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
                 <button
                   onClick={() => handleCopy(link.id)}
-                  className="flex-1 py-1.5 px-3 rounded bg-[#06110C] border border-[#171717] text-neutral-300 hover:text-neutral-100 text-xs font-mono flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 py-2 px-3 rounded-lg glass-btn-ghost text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {copiedId === link.id ? <Check size={13} className="text-neutral-200" /> : <Copy size={13} />}
+                  {copiedId === link.id ? <Check size={13} className="text-[#1686A8]" /> : <Copy size={13} />}
                   <span>{copiedId === link.id ? 'URL Copied' : 'Copy Link'}</span>
                 </button>
 
                 <button
                   onClick={() => onOpenCheckout(link.id)}
-                  className="py-1.5 px-3 rounded bg-[#171717] border border-[#171717] text-neutral-200 hover:text-[#A31C18] text-xs font-mono flex items-center gap-1 transition-colors"
+                  className="py-2 px-3 rounded-lg glass-btn-primary text-xs font-mono flex items-center gap-1 cursor-pointer"
                   title="Preview Checkout"
                 >
                   <span>Checkout</span>
@@ -254,14 +256,14 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
         >
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             {formError && (
-              <div className="p-3 rounded bg-[#06110C] border border-[#A31C18]/50 flex items-center gap-2 text-xs text-[#A31C18]">
-                <AlertCircle size={15} className="shrink-0" />
+              <div className="p-3 rounded-lg glass-tint-crimson flex items-center gap-2 text-xs text-[#FFDCE0]">
+                <AlertCircle size={15} className="shrink-0 text-[#D71927]" />
                 <span>{formError}</span>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-300 mb-1">
+              <label className="block text-xs font-semibold text-[#E8F1F5] mb-1">
                 Link Purpose / Item Title *
               </label>
               <input
@@ -270,12 +272,12 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                 placeholder="e.g. Enterprise Consultation Deposit"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                className="w-full glass-input rounded-lg px-3 py-2 text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-300 mb-1">
+              <label className="block text-xs font-semibold text-[#E8F1F5] mb-1">
                 Description / Terms *
               </label>
               <textarea
@@ -284,19 +286,19 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                 placeholder="Brief summary of deliverables or terms of payment..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                className="w-full glass-input rounded-lg px-3 py-2 text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                <label className="block text-xs font-semibold text-[#E8F1F5] mb-1">
                   Settlement Token
                 </label>
                 <select
                   value={selectedToken}
                   onChange={(e) => setSelectedToken(e.target.value as SupportedTokenSymbol)}
-                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                  className="w-full glass-input rounded-lg px-3 py-2 text-xs"
                 >
                   {SUPPORTED_TOKENS.map((token) => (
                     <option key={token.symbol} value={token.symbol}>
@@ -307,7 +309,7 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                <label className="block text-xs font-semibold text-[#E8F1F5] mb-1">
                   Target Fixed Amount
                 </label>
                 <input
@@ -317,7 +319,7 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                   placeholder="250.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className={`w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#A31C18] ${
+                  className={`w-full glass-input rounded-lg px-3 py-2 text-xs font-mono ${
                     allowCustomAmount ? 'opacity-40 cursor-not-allowed' : ''
                   }`}
                 />
@@ -330,9 +332,9 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
                 id="customAmountToggle"
                 checked={allowCustomAmount}
                 onChange={(e) => setAllowCustomAmount(e.target.checked)}
-                className="rounded accent-[#A31C18]"
+                className="rounded accent-[#1686A8]"
               />
-              <label htmlFor="customAmountToggle" className="text-xs text-neutral-300 cursor-pointer">
+              <label htmlFor="customAmountToggle" className="text-xs text-[#E8F1F5] cursor-pointer">
                 Allow customer to choose payment amount (e.g., donations or flexible contributions)
               </label>
             </div>
@@ -341,14 +343,14 @@ export const PaymentLinksView: React.FC<PaymentLinksViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateOpen(false)}
-                className="px-4 py-2 text-xs text-neutral-400 hover:text-neutral-200"
+                className="px-4 py-2 text-xs text-[#CDE0E8]/75 hover:text-[#F3F8FA] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 rounded transition-all cursor-pointer shadow-md"
+                className="px-5 py-2 text-xs font-bold uppercase tracking-wider disabled:opacity-50 rounded-lg glass-btn-primary cursor-pointer"
               >
                 {isSubmitting ? 'Saving...' : 'Create Link'}
               </button>

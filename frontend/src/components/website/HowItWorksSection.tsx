@@ -49,18 +49,18 @@ export const HowItWorksSection: React.FC = () => {
   ];
 
   return (
-    <section id="how-it-works" className="py-24 border-t border-[#171717] bg-[#171717]/40 relative">
+    <section id="how-it-works" className="py-24 border-t border-white/10 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
         {/* Section Header */}
         <div className="max-w-2xl mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#171717] border border-[#171717] text-neutral-300 text-xs font-mono mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#A31C18]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md glass-surface text-[#E8F1F5] text-xs font-mono mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D71927]" />
             <span>THE 4-STAGE LIFECYCLE</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-neutral-100 tracking-tight text-balance">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F3F8FA] tracking-tight text-balance">
             How WEYVORA orchestrates business payments.
           </h2>
-          <p className="mt-4 text-base text-neutral-300 leading-relaxed text-balance">
+          <p className="mt-4 text-base text-[#E8F1F5]/80 leading-relaxed text-balance">
             From initial bill creation to final on-chain reconciliation, every step is transparent, verifiable, and protected by smart-contract rules.
           </p>
         </div>
@@ -74,39 +74,45 @@ export const HowItWorksSection: React.FC = () => {
               <div
                 key={step.title}
                 onClick={() => setActiveStep(idx)}
-                className={`p-6 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                className={`p-6 rounded-2xl transition-all cursor-pointer relative flex flex-col justify-between ${
                   isSelected
-                    ? 'bg-[#171717] border-[#A31C18]/80 shadow-xl'
-                    : 'bg-[#06110C] border-[#171717] hover:border-neutral-700'
+                    ? 'glass-tint-teal border-[#1686A8]/70 shadow-2xl'
+                    : 'glass-card glass-card-hover'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-mono font-bold text-neutral-400">
+                    <span className="text-xs font-mono font-bold text-[#CDE0E8]/75">
                       {step.index}
                     </span>
                     <div
-                      className={`p-2 rounded ${
-                        isSelected ? 'bg-[#06110C] text-[#A31C18] border border-[#A31C18]/40' : 'bg-[#171717] text-neutral-400'
+                      className={`p-2.5 rounded-lg border ${
+                        isSelected
+                          ? 'bg-[#1686A8]/30 text-white border-[#1686A8]/55'
+                          : idx === 1
+                          ? 'glass-inset text-[#8B5A3C]'
+                          : idx === 2
+                          ? 'glass-inset text-[#D71927]'
+                          : 'glass-inset text-[#1686A8]'
                       }`}
                     >
                       <Icon size={18} />
                     </div>
                   </div>
 
-                  <h3 className="text-lg font-bold text-neutral-100 tracking-wide">
+                  <h3 className="text-lg font-bold text-[#F3F8FA] tracking-wide">
                     {step.title}
                   </h3>
-                  <p className="text-xs font-semibold text-neutral-300 mt-0.5">
+                  <p className="text-xs font-semibold text-[#1686A8] mt-0.5">
                     {step.subtitle}
                   </p>
-                  <p className="text-xs text-neutral-400 leading-relaxed mt-3">
+                  <p className="text-xs text-[#E8F1F5]/78 leading-relaxed mt-3">
                     {step.description}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-[#171717]">
-                  <span className="text-[11px] font-mono text-neutral-300 block">
+                <div className="mt-6 pt-4 border-t border-white/10">
+                  <span className="text-[11px] font-mono text-[#E8F1F5]/85 block">
                     {step.actionHighlight}
                   </span>
                 </div>

@@ -76,49 +76,55 @@ curl -X POST https://api.weyvora.network/v1/invoices \\
   };
 
   return (
-    <section id="developers" className="py-24 border-t border-[#171717] bg-[#06110C] relative">
+    <section id="developers" className="py-24 border-t border-white/10 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
         {/* Header */}
         <div className="max-w-3xl mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#171717] border border-[#171717] text-neutral-300 text-xs font-mono mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#A31C18]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md glass-surface text-[#E8F1F5] text-xs font-mono mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1686A8]" />
             <span>DEVELOPER SDK & APIS</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-neutral-100 tracking-tight text-balance">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F3F8FA] tracking-tight text-balance">
             Embed stablecoin checkout into any application.
           </h2>
-          <p className="mt-4 text-base text-neutral-300 leading-relaxed text-balance">
+          <p className="mt-4 text-base text-[#E8F1F5]/80 leading-relaxed text-balance">
             WEYVORA is architected so external platforms, e-commerce stores, and digital agencies can collect cryptocurrency payments without deploying custom smart contracts or handling complex node RPC infrastructure.
           </p>
         </div>
 
         {/* Code Showcase Terminal */}
-        <div className="bg-[#171717] border border-[#171717] rounded-xl overflow-hidden shadow-2xl">
+        <div className="glass-surface rounded-2xl overflow-hidden shadow-2xl">
           {/* Top Bar of Code Viewer */}
-          <div className="flex flex-wrap items-center justify-between px-6 py-4 border-b border-[#06110C] bg-[#171717]">
+          <div className="flex flex-wrap items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.04]">
             <div className="flex items-center gap-3">
-              <Terminal size={16} className="text-[#A31C18]" />
-              <div className="flex gap-1.5 bg-[#06110C] p-1 rounded border border-[#171717]">
+              <Terminal size={16} className="text-[#1686A8]" />
+              <div className="flex gap-1.5 glass-inset p-1 rounded-lg">
                 <button
                   onClick={() => setActiveTab('js')}
-                  className={`px-3 py-1 text-xs font-mono font-medium rounded transition-colors ${
-                    activeTab === 'js' ? 'bg-[#171717] text-neutral-100 border border-[#171717]' : 'text-neutral-400 hover:text-neutral-200'
+                  className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors cursor-pointer ${
+                    activeTab === 'js'
+                      ? 'glass-btn-primary text-white'
+                      : 'text-[#CDE0E8]/75 hover:text-[#F3F8FA]'
                   }`}
                 >
                   JavaScript SDK
                 </button>
                 <button
                   onClick={() => setActiveTab('react')}
-                  className={`px-3 py-1 text-xs font-mono font-medium rounded transition-colors ${
-                    activeTab === 'react' ? 'bg-[#171717] text-neutral-100 border border-[#171717]' : 'text-neutral-400 hover:text-neutral-200'
+                  className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors cursor-pointer ${
+                    activeTab === 'react'
+                      ? 'glass-btn-primary text-white'
+                      : 'text-[#CDE0E8]/75 hover:text-[#F3F8FA]'
                   }`}
                 >
                   React Hook
                 </button>
                 <button
                   onClick={() => setActiveTab('curl')}
-                  className={`px-3 py-1 text-xs font-mono font-medium rounded transition-colors ${
-                    activeTab === 'curl' ? 'bg-[#171717] text-neutral-100 border border-[#171717]' : 'text-neutral-400 hover:text-neutral-200'
+                  className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors cursor-pointer ${
+                    activeTab === 'curl'
+                      ? 'glass-btn-primary text-white'
+                      : 'text-[#CDE0E8]/75 hover:text-[#F3F8FA]'
                   }`}
                 >
                   cURL REST API
@@ -127,49 +133,49 @@ curl -X POST https://api.weyvora.network/v1/invoices \\
             </div>
 
             <div className="flex items-center gap-3 mt-2 sm:mt-0">
-              <span className="text-[11px] font-mono text-neutral-400">
+              <span className="text-[11px] font-mono text-[#CDE0E8]/70">
                 Illustrative SDK Architecture
               </span>
               <button
                 onClick={handleCopy}
-                className="px-3 py-1.5 rounded bg-[#06110C] border border-[#171717] text-neutral-300 hover:text-neutral-100 text-xs font-mono flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 rounded-lg glass-btn-ghost text-xs font-mono flex items-center gap-1.5 cursor-pointer"
                 aria-label="Copy Code Snippet"
               >
-                {copied ? <Check size={13} className="text-neutral-200" /> : <Copy size={13} />}
+                {copied ? <Check size={13} className="text-[#1686A8]" /> : <Copy size={13} />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           </div>
 
           {/* Snippet body */}
-          <div className="p-6 overflow-x-auto bg-[#06110C]/90 font-mono text-xs sm:text-sm text-neutral-200 leading-relaxed">
+          <div className="p-6 overflow-x-auto bg-[#050E13]/60 font-mono text-xs sm:text-sm text-[#E8F1F5] leading-relaxed">
             <pre className="text-left">{snippets[activeTab]}</pre>
           </div>
 
           {/* Footer of developer section: Smart Contract & Testnet Details */}
-          <div className="p-6 bg-[#171717] border-t border-[#06110C] grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-neutral-300">
-            <div>
-              <p className="font-semibold text-neutral-100 uppercase tracking-wider font-mono text-[11px] mb-1">
+          <div className="p-6 bg-white/[0.03] border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-[#E8F1F5]/80">
+            <div className="p-3.5 rounded-xl glass-inset">
+              <p className="font-semibold text-[#F3F8FA] uppercase tracking-wider font-mono text-[11px] mb-1">
                 SEPOLIA CONTRACT GATEWAY
               </p>
-              <p className="font-mono text-neutral-400 truncate">
+              <p className="font-mono text-[#1686A8] truncate">
                 {DEFAULT_SEPOLIA_PAYMENT_GATEWAY_ADDRESS}
               </p>
-              <span className="text-[10px] text-neutral-500 mt-1 block">Solidity 0.8.20 · ReentrancyGuard</span>
+              <span className="text-[10px] text-[#CDE0E8]/65 mt-1 block">Solidity 0.8.20 · ReentrancyGuard</span>
             </div>
-            <div>
-              <p className="font-semibold text-neutral-100 uppercase tracking-wider font-mono text-[11px] mb-1">
+            <div className="p-3.5 rounded-xl glass-inset">
+              <p className="font-semibold text-[#F3F8FA] uppercase tracking-wider font-mono text-[11px] mb-1">
                 WEBHOOK SIGNATURES
               </p>
-              <p className="text-neutral-400">
+              <p className="text-[#CDE0E8]/80">
                 HMAC-SHA256 headers provided on every payment confirmation event with retry exponential backoff.
               </p>
             </div>
-            <div>
-              <p className="font-semibold text-neutral-100 uppercase tracking-wider font-mono text-[11px] mb-1">
+            <div className="p-3.5 rounded-xl glass-inset">
+              <p className="font-semibold text-[#F3F8FA] uppercase tracking-wider font-mono text-[11px] mb-1">
                 FAUCET & TESTNET READY
               </p>
-              <p className="text-neutral-400">
+              <p className="text-[#CDE0E8]/80">
                 Easily simulate transactions with the built-in demo simulator or test real transfers on Ethereum Sepolia.
               </p>
             </div>

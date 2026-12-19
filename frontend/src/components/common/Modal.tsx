@@ -50,31 +50,36 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop using Charcoal and Forest overlay */}
+      {/* Frosted glass backdrop */}
       <div
-        className="fixed inset-0 bg-[#06110C]/85 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-[#050E13]/72 backdrop-blur-md transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Modal Surface */}
+      {/* Elevated Glass Modal Surface */}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-headline"
-        className={`relative w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-xl bg-[#171717] border border-[#171717] shadow-2xl z-10 overflow-hidden`}
-        style={{
-          boxShadow: '0 25px 50px -12px rgba(6, 17, 12, 0.9), 0 0 0 1px rgba(163, 28, 24, 0.25)',
-        }}
+        className={`relative w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl glass-modal z-10 overflow-hidden`}
       >
+        {/* Subtle top edge specular refraction line */}
+        <div
+          className="h-[2px] w-full shrink-0"
+          style={{
+            background: 'linear-gradient(90deg, rgba(22,134,168,0.85) 0%, rgba(139,90,60,0.65) 55%, rgba(215,25,39,0.7) 100%)',
+          }}
+        />
+
         {/* Header */}
-        <div className="flex items-start justify-between p-6 border-b border-[#06110C] bg-[#171717]">
+        <div className="flex items-start justify-between p-6 border-b border-white/10 bg-white/[0.03]">
           <div>
-            <h3 id="modal-headline" className="text-lg font-semibold text-neutral-100 tracking-tight">
+            <h3 id="modal-headline" className="text-lg font-semibold text-[#F3F8FA] tracking-tight">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-xs text-neutral-400 mt-1">
+              <p className="text-xs text-[#CDE0E8]/75 mt-1">
                 {subtitle}
               </p>
             )}
@@ -83,14 +88,14 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-100 hover:bg-[#06110C] transition-colors"
+            className="p-1.5 rounded-lg text-[#CDE0E8]/75 hover:text-[#F3F8FA] hover:bg-white/10 border border-transparent hover:border-white/15 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1 text-sm text-neutral-200">
+        <div className="p-6 overflow-y-auto flex-1 text-sm text-[#E8F1F5]">
           {children}
         </div>
       </div>

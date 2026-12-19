@@ -654,21 +654,31 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#06110C] text-neutral-100 flex flex-col justify-between relative overflow-hidden text-left">
+    <div className="min-h-screen weyvora-backdrop text-[#F3F8FA] flex flex-col justify-between relative overflow-hidden text-left">
+      {/* Ambient atmospheric glass glows */}
+      <div
+        className="pointer-events-none fixed -top-32 -left-24 w-[28rem] h-[28rem] rounded-full opacity-25 blur-3xl weyvora-orb-drift"
+        style={{ background: 'radial-gradient(circle, #1686A8 0%, transparent 70%)' }}
+      />
+      <div
+        className="pointer-events-none fixed bottom-[-8rem] -right-24 w-[28rem] h-[28rem] rounded-full opacity-22 blur-3xl weyvora-orb-drift"
+        style={{ background: 'radial-gradient(circle, #8B5A3C 0%, transparent 70%)' }}
+      />
+
       {/* Top Bar for Checkout */}
-      <header className="border-b border-[#171717] bg-[#06110C]/90 backdrop-blur-md px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-white/12 glass-nav px-6 py-4 flex items-center justify-between relative z-20">
         <button
           onClick={onBackToApp}
-          className="flex items-center gap-2 text-xs font-mono text-neutral-400 hover:text-neutral-100 transition-colors cursor-pointer"
+          className="flex items-center gap-2 text-xs font-mono text-[#CDE0E8]/75 hover:text-[#F3F8FA] transition-colors cursor-pointer"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={14} className="text-[#1686A8]" />
           <span>Return to Dashboard</span>
         </button>
 
         <WeyvoraLogo size="sm" />
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-400 border border-[#171717]">
+          <span className="text-[10px] font-mono px-2.5 py-1 rounded-md glass-tint-teal text-[#F3F8FA]">
             {isLiveSepoliaInvoice
               ? `${invoiceNetwork?.shortName.toUpperCase() || `CHAIN ${invoiceChainId}`} CHECKOUT`
               : 'SECURE CHECKOUT'}
@@ -677,31 +687,31 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       </header>
 
       {/* Main Centered Checkout Terminal */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8 relative z-10">
         {isLoading ? (
-          <div className="w-full max-w-xl bg-[#171717] border border-[#171717] rounded-2xl p-10 text-center space-y-3 shadow-2xl">
-            <RefreshCw size={24} className="animate-spin text-[#A31C18] mx-auto" />
-            <p className="text-sm font-semibold text-neutral-100">Loading Payment Record</p>
-            <p className="text-xs font-mono text-neutral-400">
+          <div className="w-full max-w-xl glass-modal rounded-2xl p-10 text-center space-y-3">
+            <RefreshCw size={24} className="animate-spin text-[#1686A8] mx-auto" />
+            <p className="text-sm font-semibold text-[#F3F8FA]">Loading Payment Record</p>
+            <p className="text-xs font-mono text-[#CDE0E8]/65">
               Retrieving invoice details from shared merchant ledger for{' '}
               {invoiceId || paymentLinkId}...
             </p>
           </div>
         ) : lookupErrorState ? (
-          <div className="w-full max-w-xl bg-[#171717] border border-[#A31C18]/40 rounded-2xl p-8 text-center space-y-4 shadow-2xl">
-            <AlertTriangle size={34} className="text-[#A31C18] mx-auto" />
-            <h1 className="text-xl font-bold text-neutral-100">
+          <div className="w-full max-w-xl glass-modal border-crimson-subtle rounded-2xl p-8 text-center space-y-4">
+            <AlertTriangle size={34} className="text-[#D71927] mx-auto" />
+            <h1 className="text-xl font-bold text-[#F3F8FA]">
               {lookupErrorState.type === 'backend_unavailable'
                 ? 'Shared Merchant Ledger Unavailable'
                 : 'Payment Record Not Found'}
             </h1>
-            <p className="text-xs text-neutral-400 leading-relaxed">
+            <p className="text-xs text-[#CDE0E8]/75 leading-relaxed">
               {lookupErrorState.type === 'backend_unavailable' ? (
                 lookupErrorState.message
               ) : (
                 <>
                   No active invoice or payment link matching{' '}
-                  <span className="font-mono text-neutral-200">{invoiceId || paymentLinkId}</span>{' '}
+                  <span className="font-mono text-[#F3F8FA]">{invoiceId || paymentLinkId}</span>{' '}
                   was found in the shared merchant ledger. Verify the payment URL with the
                   merchant.
                 </>
@@ -710,35 +720,50 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
             <div className="flex items-center justify-center gap-3">
               <button
                 onClick={() => void loadCheckoutTarget(true)}
-                className="px-4 py-2.5 rounded bg-[#171717] border border-[#A31C18]/50 hover:bg-[#06110C] text-xs font-mono text-neutral-100 cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-lg glass-btn-primary text-xs font-mono cursor-pointer flex items-center gap-1.5"
               >
                 <RefreshCw size={12} />
                 <span>Retry Lookup</span>
               </button>
               <button
                 onClick={onBackToApp}
-                className="px-5 py-2.5 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18]/60 text-xs font-mono text-neutral-200 cursor-pointer"
+                className="px-5 py-2.5 rounded-lg glass-btn-ghost text-xs font-mono cursor-pointer"
               >
                 Return to WEYVORA
               </button>
             </div>
           </div>
         ) : (
-          <div className="w-full max-w-xl bg-[#171717] border border-[#171717] rounded-2xl shadow-2xl overflow-hidden relative">
+          <div className="w-full max-w-xl glass-modal rounded-2xl overflow-hidden relative">
+            {/* Tri-color brand specular top edge */}
+            <div
+              className="h-[2px] w-full relative z-20"
+              style={{
+                background:
+                  'linear-gradient(90deg, #1686A8 0%, #8B5A3C 52%, #D71927 100%)',
+              }}
+            />
+
             {/* Subtle atmospheric glow behind payment box */}
             <div
-              className="absolute -top-32 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full pointer-events-none opacity-20"
+              className="absolute -top-32 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full pointer-events-none opacity-22"
               style={{
-                background: 'radial-gradient(circle, #A31C18 0%, transparent 70%)',
+                background: 'radial-gradient(circle, #1686A8 0%, transparent 70%)',
+              }}
+            />
+            <div
+              className="absolute -bottom-32 right-[-4rem] w-72 h-72 rounded-full pointer-events-none opacity-18"
+              style={{
+                background: 'radial-gradient(circle, #8B5A3C 0%, transparent 70%)',
               }}
             />
 
             {/* Top Banner: Merchant & Customer Identification */}
-            <div className="p-6 sm:p-8 border-b border-[#06110C] bg-[#171717] relative z-10 space-y-5">
+            <div className="p-6 sm:p-8 border-b border-white/10 bg-white/[0.02] relative z-10 space-y-5">
               {/* Shareable Payment URL Strip */}
               {shareableUrl && (
-                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded bg-[#06110C] border border-[#171717] text-[11px] font-mono">
-                  <span className="text-neutral-400 truncate">{shareableUrl}</span>
+                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg glass-inset text-[11px] font-mono">
+                  <span className="text-[#CDE0E8]/70 truncate">{shareableUrl}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -746,7 +771,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                       setCopiedUrl(true);
                       setTimeout(() => setCopiedUrl(false), 2000);
                     }}
-                    className="text-neutral-300 hover:text-neutral-100 flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="text-[#1686A8] hover:text-[#F3F8FA] flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                   >
                     {copiedUrl ? <Check size={11} /> : <Copy size={11} />}
                     <span>{copiedUrl ? 'Copied' : 'Copy Link'}</span>
@@ -756,15 +781,15 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Merchant Block */}
-                <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#171717]">
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 flex items-center gap-1.5 mb-1">
-                    <Building2 size={11} className="text-[#A31C18]" />
+                <div className="p-3.5 rounded-xl glass-inset">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#CDE0E8]/60 flex items-center gap-1.5 mb-1">
+                    <Building2 size={11} className="text-[#1686A8]" />
                     <span>MERCHANT</span>
                   </span>
-                  <h1 className="text-base font-bold text-neutral-100 tracking-tight">
+                  <h1 className="text-base font-bold text-[#F3F8FA] tracking-tight">
                     {displayMerchantName}
                   </h1>
-                  <p className="text-[11px] text-neutral-400 font-mono truncate">
+                  <p className="text-[11px] text-[#CDE0E8]/65 font-mono truncate">
                     {merchantProfile.email}
                   </p>
                   <button
@@ -774,7 +799,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                       setCopiedVault(true);
                       setTimeout(() => setCopiedVault(false), 2000);
                     }}
-                    className="mt-1.5 text-[11px] text-neutral-400 hover:text-neutral-200 font-mono flex items-center gap-1 cursor-pointer"
+                    className="mt-1.5 text-[11px] text-[#CDE0E8]/70 hover:text-[#1686A8] font-mono flex items-center gap-1 cursor-pointer transition-colors"
                     title={recipientAddress}
                   >
                     <span>Vault: {truncateHash(recipientAddress)}</span>
@@ -783,36 +808,36 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 </div>
 
                 {/* Customer & Reference Block */}
-                <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#171717]">
+                <div className="p-3.5 rounded-xl glass-inset">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 flex items-center gap-1.5">
-                      <User size={11} className="text-[#A31C18]" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#CDE0E8]/60 flex items-center gap-1.5">
+                      <User size={11} className="text-[#8B5A3C]" />
                       <span>{invoice ? 'BILLED TO' : 'PAYMENT LINK'}</span>
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-neutral-200">
+                    <span className="text-[11px] font-mono font-bold text-[#1686A8]">
                       {invoice ? invoice.id : paymentLink?.id}
                     </span>
                   </div>
                   {invoice ? (
                     <>
-                      <p className="text-base font-bold text-neutral-100 tracking-tight">
+                      <p className="text-base font-bold text-[#F3F8FA] tracking-tight">
                         {invoice.customerName}
                       </p>
-                      <p className="text-[11px] text-neutral-400 font-mono truncate">
+                      <p className="text-[11px] text-[#CDE0E8]/65 font-mono truncate">
                         {invoice.customerEmail}
                       </p>
-                      <p className="mt-1.5 text-[11px] text-neutral-400 font-mono flex items-center gap-1">
-                        <Clock size={11} className="text-[#A31C18]" />
+                      <p className="mt-1.5 text-[11px] text-[#CDE0E8]/65 font-mono flex items-center gap-1">
+                        <Clock size={11} className="text-[#8B5A3C]" />
                         <span>Due Date: {invoice.dueDate}</span>
                       </p>
                     </>
                   ) : (
                     <>
-                      <p className="text-base font-bold text-neutral-100 tracking-tight">
+                      <p className="text-base font-bold text-[#F3F8FA] tracking-tight">
                         {paymentLink?.title}
                       </p>
-                      <p className="mt-1.5 text-[11px] text-neutral-400 font-mono flex items-center gap-1">
-                        <Clock size={11} className="text-[#A31C18]" />
+                      <p className="mt-1.5 text-[11px] text-[#CDE0E8]/65 font-mono flex items-center gap-1">
+                        <Clock size={11} className="text-[#8B5A3C]" />
                         <span>Due Date: Pay on demand</span>
                       </p>
                     </>
@@ -821,9 +846,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
               </div>
 
               {/* Prominent Amount Due & Locked Stablecoin Currency */}
-              <div className="pt-4 border-t border-[#06110C] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <span className="text-xs font-medium text-neutral-400">Total Amount Due</span>
+                  <span className="text-xs font-medium text-[#CDE0E8]/70">Total Amount Due</span>
                   {paymentLink?.allowCustomAmount && !invoice ? (
                     <div className="mt-2 flex items-center gap-2">
                       <input
@@ -833,19 +858,19 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         placeholder="Enter amount"
                         value={customAmount}
                         onChange={(e) => setCustomAmount(e.target.value)}
-                        className="bg-[#06110C] border border-[#171717] rounded px-3 py-1.5 text-lg font-bold font-mono text-neutral-100 w-44 focus:outline-none focus:border-[#A31C18]"
+                        className="glass-input rounded-lg px-3 py-1.5 text-lg font-bold font-mono w-44"
                       />
-                      <span className="text-sm font-bold font-mono text-neutral-300">
+                      <span className="text-sm font-bold font-mono text-[#E8F1F5]">
                         {effectiveToken}
                       </span>
                     </div>
                   ) : (
-                    <div className="text-3xl sm:text-4xl font-extrabold font-mono text-neutral-100 tracking-tight mt-1 tabular-nums">
+                    <div className="text-3xl sm:text-4xl font-extrabold font-mono text-[#F3F8FA] tracking-tight mt-1 tabular-nums">
                       {payableAmount.toLocaleString('en-US', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 6,
                       })}
-                      <span className="text-lg sm:text-xl font-bold text-neutral-300 ml-2">
+                      <span className="text-lg sm:text-xl font-bold text-[#1686A8] ml-2">
                         {effectiveToken}
                       </span>
                     </div>
@@ -853,13 +878,13 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#06110C] border border-[#171717] text-[11px] font-mono text-neutral-200">
-                    <Lock size={11} className="text-[#A31C18]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md glass-tint-teal text-[11px] font-mono text-[#F3F8FA]">
+                    <Lock size={11} className="text-[#1686A8]" />
                     <span>
                       {invoiceNetwork?.shortName || `Chain ${invoiceChainId}`} · {effectiveToken}
                     </span>
                   </span>
-                  <p className="text-[10px] font-mono text-neutral-500 mt-1">
+                  <p className="text-[10px] font-mono text-[#CDE0E8]/60 mt-1">
                     {isEffectiveNative
                       ? `Native ${invoiceNetwork?.nativeCurrency.symbol || 'ETH'}`
                       : `${selectedAcceptedToken.displayName} · ${truncateHash(canonicalTokenAddress)}`}
@@ -868,28 +893,28 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
               </div>
 
               {/* Description & Line Items */}
-              <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#171717] text-xs text-neutral-300 space-y-2.5">
+              <div className="p-3.5 rounded-xl glass-inset text-xs text-[#E8F1F5]/90 space-y-2.5">
                 <div>
-                  <span className="font-semibold text-neutral-200 block mb-0.5">Description</span>
-                  <p className="text-neutral-300 leading-relaxed">
+                  <span className="font-semibold text-[#F3F8FA] block mb-0.5">Description</span>
+                  <p className="text-[#E8F1F5]/85 leading-relaxed">
                     {invoice?.description || paymentLink?.description}
                   </p>
                 </div>
 
                 {invoice && invoice.lineItems && invoice.lineItems.length > 0 && (
-                  <div className="pt-2 border-t border-[#171717] space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 block">
+                  <div className="pt-2 border-t border-white/10 space-y-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#CDE0E8]/60 block">
                       Itemized Breakdown
                     </span>
                     {invoice.lineItems.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between text-[11px] text-neutral-300"
+                        className="flex items-center justify-between text-[11px] text-[#E8F1F5]/85"
                       >
                         <span className="truncate pr-3">
                           {item.description} × {item.quantity}
                         </span>
-                        <span className="font-mono text-neutral-200 shrink-0">
+                        <span className="font-mono text-[#F3F8FA] shrink-0">
                           {item.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}{' '}
                           {effectiveToken}
                         </span>
@@ -899,7 +924,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 )}
 
                 {invoice?.notes && (
-                  <p className="pt-2 border-t border-[#171717] text-[11px] text-neutral-400">
+                  <p className="pt-2 border-t border-white/10 text-[11px] text-[#CDE0E8]/65">
                     Note: {invoice.notes}
                   </p>
                 )}
@@ -910,15 +935,15 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
             <div className="p-6 sm:p-8 space-y-6 relative z-10">
               {isInvoicePaid || processingState === 'confirmed' ? (
                 /* Success / Settled Receipt View */
-                <div className="p-6 rounded-xl bg-[#06110C] border border-[#171717] space-y-4 text-center">
-                  <div className="w-14 h-14 rounded-full bg-[#171717] border border-[#171717] flex items-center justify-center text-neutral-100 mx-auto">
-                    <CheckCircle2 size={32} />
+                <div className="p-6 rounded-2xl glass-tint-teal space-y-4 text-center">
+                  <div className="w-14 h-14 rounded-full bg-[#1686A8]/25 border border-[#1686A8]/55 flex items-center justify-center text-[#F3F8FA] mx-auto">
+                    <CheckCircle2 size={32} className="text-[#1686A8]" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-neutral-100">
+                    <h3 className="text-lg font-bold text-[#F3F8FA]">
                       Payment Successfully Settled
                     </h3>
-                    <p className="text-xs text-neutral-400 mt-1">
+                    <p className="text-xs text-[#E8F1F5]/80 mt-1">
                       {invoice
                         ? `Invoice ${invoice.id} (${payableAmount} ${effectiveToken}) has been verified and marked Paid.`
                         : `Payment of ${payableAmount} ${effectiveToken} recorded in merchant ledger.`}
@@ -926,28 +951,28 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                   </div>
 
                   {confirmedTxHash && (
-                    <div className="p-3 rounded bg-[#171717] border border-[#171717] text-left text-xs font-mono space-y-2">
+                    <div className="p-3 rounded-xl glass-inset text-left text-xs font-mono space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-neutral-400">Transaction Hash</span>
+                        <span className="text-[#CDE0E8]/65">Transaction Hash</span>
                         <button
                           onClick={() => {
                             navigator.clipboard.writeText(confirmedTxHash);
                             setCopiedHash(true);
                             setTimeout(() => setCopiedHash(false), 2000);
                           }}
-                          className="text-neutral-300 hover:text-neutral-100 flex items-center gap-1 text-[11px] cursor-pointer"
+                          className="text-[#1686A8] hover:text-[#F3F8FA] flex items-center gap-1 text-[11px] cursor-pointer transition-colors"
                         >
                           <Copy size={11} />
                           <span>{copiedHash ? 'Copied' : 'Copy'}</span>
                         </button>
                       </div>
-                      <p className="text-neutral-200 truncate">{confirmedTxHash}</p>
+                      <p className="text-[#F3F8FA] truncate">{confirmedTxHash}</p>
                       {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && invoiceNetwork && (
                         <a
                           href={`${invoiceNetwork.explorerUrl}/tx/${confirmedTxHash}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#A31C18] hover:underline text-[11px] pt-1"
+                          className="inline-flex items-center gap-1 text-[#1686A8] hover:underline text-[11px] pt-1"
                         >
                           <span>View on {invoiceNetwork.shortName} Explorer</span>
                           <ExternalLink size={11} />
@@ -959,32 +984,32 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                   <div className="pt-2">
                     <button
                       onClick={onBackToApp}
-                      className="px-6 py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                      className="px-6 py-2.5 rounded-lg glass-btn-primary text-xs font-bold uppercase tracking-wider cursor-pointer"
                     >
                       View in Merchant Workspace
                     </button>
                   </div>
                 </div>
               ) : isInvoiceCancelled ? (
-                <div className="p-6 rounded-xl bg-[#06110C] border border-[#A31C18]/40 space-y-3 text-center">
-                  <AlertTriangle size={32} className="text-[#A31C18] mx-auto" />
-                  <h3 className="text-base font-bold text-neutral-100">Invoice Cancelled</h3>
-                  <p className="text-xs text-neutral-400">
+                <div className="p-6 rounded-2xl glass-tint-crimson space-y-3 text-center">
+                  <AlertTriangle size={32} className="text-[#D71927] mx-auto" />
+                  <h3 className="text-base font-bold text-[#F3F8FA]">Invoice Cancelled</h3>
+                  <p className="text-xs text-[#E8F1F5]/80">
                     This invoice was cancelled by the merchant and can no longer be paid.
                   </p>
                 </div>
               ) : isLinkDisabled ? (
                 /* Disabled Payment Link View */
-                <div className="p-6 rounded-xl bg-[#06110C] border border-[#A31C18]/40 space-y-3 text-center">
-                  <AlertTriangle size={32} className="text-[#A31C18] mx-auto" />
-                  <h3 className="text-base font-bold text-neutral-100">Payment Link Inactive</h3>
-                  <p className="text-xs text-neutral-400">
+                <div className="p-6 rounded-2xl glass-tint-crimson space-y-3 text-center">
+                  <AlertTriangle size={32} className="text-[#D71927] mx-auto" />
+                  <h3 className="text-base font-bold text-[#F3F8FA]">Payment Link Inactive</h3>
+                  <p className="text-xs text-[#E8F1F5]/80">
                     This payment link has been deactivated by the merchant and cannot accept
                     settlements.
                   </p>
                   <button
                     onClick={onBackToApp}
-                    className="mt-2 px-4 py-2 rounded bg-[#171717] text-xs text-neutral-300 hover:text-neutral-100 border border-[#171717]"
+                    className="mt-2 px-4 py-2 rounded-lg glass-btn-ghost text-xs cursor-pointer"
                   >
                     Return to Dashboard
                   </button>
@@ -994,50 +1019,50 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                 <div className="space-y-6">
                   {/* Execution Mode: Sepolia invoices lock strictly to MetaMask Web3 */}
                   {isLiveSepoliaInvoice ? (
-                    <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/40 flex items-center justify-between gap-2">
+                    <div className="p-3 rounded-xl glass-tint-teal flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#A31C18]" />
-                        <span className="text-xs font-semibold text-neutral-100">
+                        <span className="w-2 h-2 rounded-full bg-[#1686A8]" />
+                        <span className="text-xs font-semibold text-[#F3F8FA]">
                           MetaMask Web3 Checkout ({invoiceNetworkName})
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-neutral-400 shrink-0">
+                      <span className="text-[10px] font-mono text-[#E8F1F5]/80 shrink-0">
                         CHAIN {invoiceChainId}
                       </span>
                     </div>
                   ) : (
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-[#E8F1F5]">
                           Select Execution Mode
                         </span>
-                        <span className="text-[10px] font-mono text-neutral-400">
+                        <span className="text-[10px] font-mono text-[#CDE0E8]/65">
                           {paymentMode === 'demo' ? 'SIMULATION' : 'ETHEREUM SEPOLIA'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 p-1 bg-[#06110C] rounded-lg border border-[#171717]">
+                      <div className="grid grid-cols-2 gap-2 p-1 glass-inset rounded-xl">
                         <button
                           type="button"
                           onClick={() => setPaymentMode('demo')}
-                          className={`py-2 px-3 text-xs font-medium rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          className={`py-2 px-3 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                             paymentMode === 'demo'
-                              ? 'bg-[#171717] text-neutral-100 border border-[#171717] shadow-sm'
-                              : 'text-neutral-400 hover:text-neutral-200'
+                              ? 'glass-tint-cocoa text-[#F3F8FA]'
+                              : 'text-[#CDE0E8]/65 hover:text-[#F3F8FA]'
                           }`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-neutral-300" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#8B5A3C]" />
                           <span>Demo Simulator (Fast)</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setPaymentMode('blockchain')}
-                          className={`py-2 px-3 text-xs font-medium rounded transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          className={`py-2 px-3 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                             paymentMode === 'blockchain'
-                              ? 'bg-[#171717] text-neutral-100 border border-[#A31C18]/50 shadow-sm'
-                              : 'text-neutral-400 hover:text-neutral-200'
+                              ? 'glass-tint-teal text-[#F3F8FA]'
+                              : 'text-[#CDE0E8]/65 hover:text-[#F3F8FA]'
                           }`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#A31C18]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#1686A8]" />
                           <span>MetaMask Web3 (Sepolia)</span>
                         </button>
                       </div>
@@ -1047,12 +1072,12 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                   {/* Settlement Token Summary (Locked for invoices to preserve original invoice currency) */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                      <label className="text-xs font-semibold uppercase tracking-wider text-[#E8F1F5]">
                         Settlement Currency
                       </label>
                       {invoice && (
-                        <span className="text-[10px] font-mono text-neutral-400 flex items-center gap-1">
-                          <Lock size={10} className="text-[#A31C18]" />
+                        <span className="text-[10px] font-mono text-[#CDE0E8]/70 flex items-center gap-1">
+                          <Lock size={10} className="text-[#1686A8]" />
                           <span>Locked to Invoice ({invoice.tokenSymbol})</span>
                         </span>
                       )}
@@ -1060,21 +1085,21 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
                     {invoice || paymentLink ? (
                       <div className="space-y-2.5">
-                        <div className="p-3 rounded-lg bg-[#06110C] border border-[#A31C18]/60 space-y-1.5">
+                        <div className="p-3.5 rounded-xl glass-tint-teal space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-bold font-mono text-neutral-100">
+                            <p className="text-xs font-bold font-mono text-[#F3F8FA]">
                               {selectedAcceptedToken.displayName}
                             </p>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-200 border border-[#2a2a2a] shrink-0">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-[#F3F8FA] border border-white/15 shrink-0">
                               {VERIFICATION_LABELS[selectedAcceptedToken.verificationStatus]}
                             </span>
                           </div>
-                          <p className="text-[10px] font-mono text-neutral-400 break-all">
+                          <p className="text-[10px] font-mono text-[#E8F1F5]/80 break-all">
                             {isEffectiveNative
                               ? `Native ${invoiceNetwork?.nativeCurrency.symbol || 'ETH'} · ${effectiveTokenDecimals} decimals · ${invoiceNetworkName}`
                               : `Contract: ${canonicalTokenAddress} · ${effectiveTokenDecimals} decimals`}
                           </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-neutral-500 pt-0.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#CDE0E8]/70 pt-0.5">
                             <span>
                               Network: {invoiceNetworkName} (ID {invoiceChainId})
                             </span>
@@ -1082,7 +1107,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setActivePaymentTokenId(null)}
-                                className="text-[#A31C18] hover:underline cursor-pointer"
+                                className="text-[#F3F8FA] underline hover:text-[#1686A8] cursor-pointer transition-colors"
                               >
                                 Revert to {primaryToken.displayName}
                               </button>
@@ -1093,7 +1118,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         {/* Accepted Alternative Token Selector (only tokens explicitly allowed by this invoice) */}
                         {invoice && acceptedTokenIdList.length > 1 && (
                           <div className="space-y-1.5">
-                            <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                            <p className="text-[10px] font-mono uppercase tracking-wider text-[#CDE0E8]/65">
                               Merchant Also Accepts on This Invoice
                             </p>
                             <div className="grid grid-cols-1 gap-1.5">
@@ -1121,17 +1146,17 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                         altToken.id === primaryToken.id ? null : altToken.id
                                       )
                                     }
-                                    className={`p-2 rounded border text-left text-[11px] font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                    className={`p-2.5 rounded-xl border text-left text-[11px] font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                       isSelected
-                                        ? 'bg-[#06110C] border-[#A31C18] text-neutral-100'
-                                        : 'bg-[#06110C]/50 border-[#171717] text-neutral-300 hover:border-neutral-600'
+                                        ? 'glass-tint-teal text-[#F3F8FA]'
+                                        : 'glass-inset text-[#E8F1F5] hover:border-[#1686A8]/45'
                                     }`}
                                   >
                                     <div className="min-w-0">
                                       <p className="truncate font-semibold">
                                         {altToken.displayName}
                                       </p>
-                                      <p className="text-[10px] text-neutral-500 truncate">
+                                      <p className="text-[10px] text-[#CDE0E8]/60 truncate">
                                         {altToken.tokenType === 'native'
                                           ? 'Native'
                                           : truncateHash(altToken.contractAddress)}{' '}
@@ -1140,11 +1165,11 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                     </div>
                                     <div className="text-right shrink-0">
                                       {balEntry ? (
-                                        <span className="text-[10px] text-neutral-300 block">
+                                        <span className="text-[10px] text-[#E8F1F5] block">
                                           Bal: {balEntry.formattedBalance}
                                         </span>
                                       ) : null}
-                                      <span className="text-[9px] text-neutral-500">
+                                      <span className={`text-[9px] ${isSelected ? 'text-[#1686A8] font-bold' : 'text-[#CDE0E8]/60'}`}>
                                         {isSelected ? 'SELECTED' : 'SELECT'}
                                       </span>
                                     </div>
@@ -1162,14 +1187,14 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                             key={token.symbol}
                             type="button"
                             onClick={() => setSelectedToken(token.symbol)}
-                            className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer ${
+                            className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                               effectiveToken === token.symbol
-                                ? 'bg-[#06110C] border-[#A31C18] text-neutral-100'
-                                : 'bg-[#06110C]/50 border-[#171717] text-neutral-400 hover:text-neutral-200'
+                                ? 'glass-tint-teal text-[#F3F8FA]'
+                                : 'glass-inset text-[#CDE0E8]/70 hover:text-[#F3F8FA] hover:border-[#1686A8]/40'
                             }`}
                           >
                             <p className="text-xs font-bold font-mono">{token.symbol}</p>
-                            <span className="text-[10px] text-neutral-500 block">
+                            <span className="text-[10px] text-[#CDE0E8]/60 block">
                               {token.isNative ? 'Native' : 'ERC-20'}
                             </span>
                           </button>
@@ -1180,16 +1205,16 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
                   {/* Web3 Wallet State & Real On-Chain Token Detection */}
                   {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && (
-                    <div className="p-4 rounded-lg bg-[#06110C] border border-[#171717] space-y-3">
+                    <div className="p-4 rounded-xl glass-inset space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono text-neutral-400">WALLET STATUS</span>
+                        <span className="text-xs font-mono text-[#CDE0E8]/65">WALLET STATUS</span>
                         <div className="flex items-center gap-2">
                           {walletState.isConnected && (
                             <button
                               type="button"
                               onClick={() => void refreshWalletBalances()}
                               disabled={isDetectingBalances}
-                              className="text-[10px] font-mono text-neutral-400 hover:text-neutral-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              className="text-[10px] font-mono text-[#CDE0E8]/70 hover:text-[#1686A8] flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
                             >
                               <RefreshCw
                                 size={10}
@@ -1198,7 +1223,11 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                               <span>Refresh Balances</span>
                             </button>
                           )}
-                          <span className="text-[10px] font-mono text-neutral-300">
+                          <span
+                            className={`text-[10px] font-mono font-semibold ${
+                              walletState.isConnected ? 'text-[#1686A8]' : 'text-[#CDE0E8]/65'
+                            }`}
+                          >
                             {walletState.isConnected ? 'CONNECTED' : 'DISCONNECTED'}
                           </span>
                         </div>
@@ -1208,10 +1237,10 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         <div className="space-y-3">
                           <div className="flex items-center justify-between text-xs font-mono gap-2">
                             <div className="min-w-0">
-                              <p className="text-neutral-200 truncate">
+                              <p className="text-[#F3F8FA] truncate">
                                 {truncateHash(walletState.address || '')}
                               </p>
-                              <p className="text-[10px] text-neutral-400">
+                              <p className="text-[10px] text-[#CDE0E8]/65">
                                 Wallet Network:{' '}
                                 {getNetworkByChainId(walletState.chainId)?.shortName ||
                                   (walletState.chainId
@@ -1225,13 +1254,13 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
                           {/* Wrong Network Warning Banner */}
                           {isWrongNetwork && (
-                            <div className="p-3 rounded-lg bg-[#171717] border border-[#A31C18]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <div className="p-3 rounded-xl glass-tint-crimson flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                               <div className="flex items-start gap-2">
                                 <AlertTriangle
                                   size={14}
-                                  className="text-[#A31C18] shrink-0 mt-0.5"
+                                  className="text-[#D71927] shrink-0 mt-0.5"
                                 />
-                                <p className="text-neutral-200 text-[11px] leading-snug">
+                                <p className="text-[#F3F8FA] text-[11px] leading-snug">
                                   MetaMask is connected to{' '}
                                   <span className="font-mono">
                                     {getNetworkByChainId(walletState.chainId)?.name ||
@@ -1245,7 +1274,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                 type="button"
                                 disabled={isSwitchingNetwork}
                                 onClick={() => void handleSwitchToInvoiceNetwork()}
-                                className="px-3 py-1.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 text-neutral-100 text-[10px] uppercase font-bold shrink-0 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg glass-btn-crimson disabled:opacity-50 text-[10px] uppercase font-bold shrink-0 cursor-pointer"
                               >
                                 {isSwitchingNetwork
                                   ? 'Switching...'
@@ -1257,14 +1286,14 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                           {/* Same-Symbol Different-Contract Warning Banner */}
                           {matchResult.sameSymbolConflicts.length > 0 &&
                             !matchResult.hasSufficientPrimaryBalance && (
-                              <div className="p-3 rounded-lg bg-[#171717] border border-amber-500/40 space-y-2 text-[11px]">
+                              <div className="p-3 rounded-xl glass-tint-cocoa space-y-2 text-[11px]">
                                 <div className="flex items-start gap-2">
                                   <AlertTriangle
                                     size={14}
-                                    className="text-amber-400 shrink-0 mt-0.5"
+                                    className="text-[#8B5A3C] shrink-0 mt-0.5"
                                   />
-                                  <div className="space-y-1 text-neutral-200">
-                                    <p className="font-semibold text-amber-300">
+                                  <div className="space-y-1 text-[#F3F8FA]">
+                                    <p className="font-semibold text-[#F4E6DC]">
                                       Different {primaryToken.symbol} Contract Detected in Wallet
                                     </p>
                                     {matchResult.sameSymbolConflicts.map((conflict) => {
@@ -1277,21 +1306,21 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                       return (
                                         <div
                                           key={conflict.token.id}
-                                          className="space-y-1 text-neutral-300 leading-relaxed"
+                                          className="space-y-1 text-[#F4E6DC]/85 leading-relaxed"
                                         >
                                           <p>
                                             Your wallet holds{' '}
-                                            <span className="font-mono font-semibold text-neutral-100">
+                                            <span className="font-mono font-semibold text-[#F3F8FA]">
                                               {conflict.formattedBalance}{' '}
                                               {conflict.token.onChainSymbol || conflict.token.symbol}
                                             </span>{' '}
                                             on contract{' '}
-                                            <span className="font-mono text-neutral-100">
+                                            <span className="font-mono text-[#F3F8FA]">
                                               {truncateHash(conflict.token.contractAddress)}
                                             </span>{' '}
                                             ({conflict.token.displayName}), which is a separate
                                             contract from this invoice&apos;s requested{' '}
-                                            <span className="font-mono text-neutral-100">
+                                            <span className="font-mono text-[#F3F8FA]">
                                               {truncateHash(primaryToken.contractAddress)}
                                             </span>
                                             . Tokens from different contracts are not interchangeable.
@@ -1302,7 +1331,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                               onClick={() =>
                                                 setActivePaymentTokenId(conflict.token.id)
                                               }
-                                              className="px-2.5 py-1 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 text-[10px] font-mono font-bold cursor-pointer"
+                                              className="px-2.5 py-1 rounded-lg glass-btn-cocoa text-[10px] font-mono font-bold cursor-pointer"
                                             >
                                               Use Accepted {conflict.token.displayName} Instead
                                             </button>
@@ -1316,13 +1345,13 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                             )}
 
                           {/* Real On-Chain Detected Wallet Token Balances */}
-                          <div className="pt-2 border-t border-[#171717] space-y-2">
+                          <div className="pt-2 border-t border-white/10 space-y-2">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-[#CDE0E8]/65">
                                 Detected Balances on {invoiceNetwork?.shortName || `Chain ${invoiceChainId}`}
                               </span>
                               {isDetectingBalances && (
-                                <span className="text-[10px] font-mono text-neutral-500">
+                                <span className="text-[10px] font-mono text-[#1686A8]">
                                   Reading on-chain...
                                 </span>
                               )}
@@ -1362,17 +1391,17 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                   return (
                                     <div
                                       key={entry.token.id}
-                                      className={`p-2 rounded border text-[10px] font-mono flex items-center justify-between gap-2 ${
+                                      className={`p-2 rounded-lg border text-[10px] font-mono flex items-center justify-between gap-2 ${
                                         isSelected
-                                          ? 'bg-[#171717] border-[#A31C18]/60'
-                                          : 'bg-[#171717]/40 border-[#171717]'
+                                          ? 'glass-tint-teal'
+                                          : 'bg-white/[0.03] border-white/10'
                                       }`}
                                     >
                                       <div className="min-w-0">
-                                        <p className="text-neutral-200 truncate">
+                                        <p className="text-[#F3F8FA] truncate">
                                           {entry.token.displayName}
                                         </p>
-                                        <p className="text-neutral-500 truncate">
+                                        <p className="text-[#CDE0E8]/60 truncate">
                                           {entry.token.tokenType === 'native'
                                             ? 'Native'
                                             : truncateHash(entry.token.contractAddress)}{' '}
@@ -1380,19 +1409,19 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                         </p>
                                       </div>
                                       <div className="text-right shrink-0">
-                                        <p className="text-neutral-100 font-semibold">
+                                        <p className="text-[#F3F8FA] font-semibold">
                                           {entry.formattedBalance}{' '}
                                           {entry.token.onChainSymbol || entry.token.symbol}
                                         </p>
                                         <span
-                                          className={`text-[9px] ${
+                                          className={`text-[9px] font-semibold ${
                                             statusLabel === 'Sufficient' ||
                                             statusLabel === 'Accepted Alt'
-                                              ? 'text-emerald-400'
+                                              ? 'text-[#1686A8]'
                                               : statusLabel === 'Insufficient' ||
                                                 statusLabel === 'RPC Error'
-                                              ? 'text-[#A31C18]'
-                                              : 'text-neutral-500'
+                                              ? 'text-[#D71927]'
+                                              : 'text-[#CDE0E8]/60'
                                           }`}
                                         >
                                           {statusLabel}
@@ -1403,8 +1432,8 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                                 })}
                               </div>
                             ) : !isDetectingBalances ? (
-                              <p className="text-[10px] font-mono text-neutral-500 flex items-center gap-1.5">
-                                <Info size={11} />
+                              <p className="text-[10px] font-mono text-[#CDE0E8]/60 flex items-center gap-1.5">
+                                <Info size={11} className="text-[#1686A8]" />
                                 <span>No supported token balance data loaded yet.</span>
                               </p>
                             ) : null}
@@ -1412,17 +1441,17 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
                           {/* Exact Shortfall Warning for Selected Payment Token */}
                           {isSelectedTokenShortfall && selectedTokenBalanceEntry && (
-                            <div className="p-2.5 rounded bg-[#171717] border border-[#A31C18]/50 text-[11px] font-mono text-neutral-200 leading-relaxed">
+                            <div className="p-2.5 rounded-xl glass-tint-crimson text-[11px] font-mono text-[#F3F8FA] leading-relaxed">
                               Insufficient {effectiveToken} on{' '}
                               {isEffectiveNative
                                 ? invoiceNetworkName
                                 : truncateHash(canonicalTokenAddress)}
                               . Required:{' '}
-                              <span className="text-neutral-100 font-bold">
+                              <span className="text-white font-bold">
                                 {payableAmount} {effectiveToken}
                               </span>{' '}
                               · Available:{' '}
-                              <span className="text-neutral-100 font-bold">
+                              <span className="text-white font-bold">
                                 {selectedTokenBalanceEntry.formattedBalance}
                               </span>
                               {selectedTokenRequiredUnits.shortfallFormatted
@@ -1435,26 +1464,26 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         <button
                           type="button"
                           onClick={() => void weyvoraWallet.connect()}
-                          className="w-full py-2.5 rounded bg-[#171717] hover:bg-[#171717]/80 border border-[#171717] text-xs font-semibold text-neutral-200 flex items-center justify-center gap-2 cursor-pointer"
+                          className="w-full py-2.5 rounded-lg glass-btn-ghost text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <Wallet size={14} className="text-[#A31C18]" />
+                          <Wallet size={14} className="text-[#1686A8]" />
                           <span>Connect MetaMask Wallet</span>
                         </button>
                       )}
 
                       {walletState.error && (
-                        <p className="text-xs text-[#A31C18]">{walletState.error}</p>
+                        <p className="text-xs text-[#D71927]">{walletState.error}</p>
                       )}
                     </div>
                   )}
 
                   {/* Address validation warning if invoice/merchant vault address is invalid */}
                   {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && checkoutAddressError && (
-                    <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#A31C18]/50 flex items-start gap-2.5 text-xs">
-                      <AlertTriangle size={16} className="text-[#A31C18] shrink-0 mt-0.5" />
+                    <div className="p-3.5 rounded-xl glass-tint-crimson flex items-start gap-2.5 text-xs">
+                      <AlertTriangle size={16} className="text-[#D71927] shrink-0 mt-0.5" />
                       <div className="space-y-1 text-left">
-                        <p className="font-semibold text-neutral-100">Invalid Payment Address Configuration</p>
-                        <p className="text-neutral-300 font-mono leading-relaxed break-all">
+                        <p className="font-semibold text-[#F3F8FA]">Invalid Payment Address Configuration</p>
+                        <p className="text-[#E8F1F5]/90 font-mono leading-relaxed break-all">
                           {checkoutAddressError}
                         </p>
                       </div>
@@ -1463,13 +1492,17 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
                   {/* Status or Progress Feedback */}
                   {processingState !== 'idle' && (
-                    <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#171717] flex items-center gap-3 text-xs">
+                    <div
+                      className={`p-3.5 rounded-xl flex items-center gap-3 text-xs ${
+                        processingState === 'failed' ? 'glass-tint-crimson' : 'glass-tint-teal'
+                      }`}
+                    >
                       {processingState === 'submitting' || processingState === 'verifying' ? (
-                        <RefreshCw size={16} className="animate-spin text-[#A31C18] shrink-0" />
+                        <RefreshCw size={16} className="animate-spin text-[#1686A8] shrink-0" />
                       ) : processingState === 'failed' ? (
-                        <AlertTriangle size={16} className="text-[#A31C18] shrink-0" />
+                        <AlertTriangle size={16} className="text-[#D71927] shrink-0" />
                       ) : null}
-                      <span className="text-neutral-300 font-mono leading-relaxed">
+                      <span className="text-[#F3F8FA] font-mono leading-relaxed">
                         {statusMessage}
                       </span>
                     </div>
@@ -1489,10 +1522,11 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                       ((paymentMode === 'blockchain' || isLiveSepoliaInvoice) &&
                         (Boolean(checkoutAddressError) || isSelectedTokenShortfall))
                     }
-                    className="w-full py-4 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 rounded-lg transition-all flex items-center justify-center gap-2 shadow-xl cursor-pointer"
-                    style={{
-                      boxShadow: '0 8px 24px -4px rgba(163, 28, 24, 0.45)',
-                    }}
+                    className={`w-full py-4 text-xs font-bold uppercase tracking-wider disabled:opacity-50 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      paymentMode === 'demo' && !isLiveSepoliaInvoice
+                        ? 'glass-btn-cocoa'
+                        : 'glass-btn-primary'
+                    }`}
                   >
                     {processingState === 'submitting' || processingState === 'verifying' ? (
                       <>
@@ -1524,9 +1558,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
             </div>
 
             {/* Checkout Footer Details */}
-            <div className="p-4 bg-[#06110C] border-t border-[#171717] flex items-center justify-between text-[11px] text-neutral-400">
+            <div className="p-4 bg-white/[0.02] border-t border-white/10 flex items-center justify-between text-[11px] text-[#CDE0E8]/65">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck size={13} className="text-[#A31C18]" />
+                <ShieldCheck size={13} className="text-[#1686A8]" />
                 <span>Verified non-custodial settlement</span>
               </span>
               <span className="font-mono">WEYVORA v1.0.4</span>
@@ -1536,7 +1570,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       </main>
 
       {/* Global Bottom Security Note */}
-      <footer className="py-4 border-t border-[#171717] text-center text-xs text-neutral-500 font-mono">
+      <footer className="py-4 border-t border-white/10 glass-nav text-center text-xs text-[#CDE0E8]/60 font-mono relative z-10">
         WEYVORA Enterprise Infrastructure · Multi-Stablecoin &amp; Network-Aware Checkout
       </footer>
     </div>

@@ -179,12 +179,12 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
   return (
     <div className="space-y-6 text-left">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#171717]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
         <div>
-          <h1 className="text-xl font-bold text-neutral-100 tracking-tight">
+          <h1 className="text-xl font-bold text-[#F3F8FA] tracking-tight">
             Refund Management & Escrow Reconciliation
           </h1>
-          <p className="text-xs text-neutral-400 mt-0.5">
+          <p className="text-xs text-[#CDE0E8]/65 mt-0.5">
             Process full or partial merchant refunds with cryptographic authorization and anti-double-spend guards.
           </p>
         </div>
@@ -192,15 +192,15 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => exportRefundsToCsv(refunds)}
-            className="px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-neutral-100 bg-[#171717] border border-[#171717] rounded flex items-center gap-1.5 transition-colors shrink-0"
+            className="px-3.5 py-2 text-xs font-semibold glass-btn-ghost rounded-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <FileDown size={14} />
+            <FileDown size={14} className="text-[#1686A8]" />
             <span>Export Refunds CSV</span>
           </button>
 
           <button
             onClick={() => handleOpenRefundModal()}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 rounded transition-all flex items-center gap-1.5 shadow-md cursor-pointer shrink-0"
+            className="px-4 py-2 text-xs font-bold uppercase tracking-wider glass-btn-crimson rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <RotateCcw size={14} />
             <span>Process Refund</span>
@@ -209,31 +209,31 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
       </div>
 
       {/* Security Architecture Notice (Prompt 16 requirement) */}
-      <div className="p-4 rounded-xl bg-[#171717] border border-[#171717] flex items-start gap-3">
-        <ShieldAlert size={18} className="text-[#A31C18] shrink-0 mt-0.5" />
-        <div className="text-xs text-neutral-300 space-y-1">
-          <p className="font-semibold text-neutral-100">
+      <div className="p-4 rounded-2xl glass-tint-cocoa flex items-start gap-3">
+        <ShieldAlert size={18} className="text-[#8B5A3C] shrink-0 mt-0.5" />
+        <div className="text-xs text-[#E8F1F5] space-y-1">
+          <p className="font-semibold text-[#F3F8FA]">
             Cryptographic Refund Architecture Notice
           </p>
-          <p className="text-neutral-400 leading-relaxed">
+          <p className="text-[#F4E6DC]/80 leading-relaxed">
             In Ethereum architecture, a refund is a separate blockchain transaction returning ERC-20 tokens or ETH to the payer. Transactions are immutable and cannot be rolled back; WEYVORA validates that cumulative refunds never exceed the original settled sum.
           </p>
         </div>
       </div>
 
       {/* Refunds History Table */}
-      <div className="bg-[#171717] border border-[#171717] rounded-xl overflow-hidden shadow-xl">
-        <div className="p-4 border-b border-[#06110C] flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-200">
+      <div className="glass-surface rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#E8F1F5]">
             Refunds Audit Ledger
           </h2>
-          <span className="text-xs font-mono text-neutral-400">{refunds.length} Recorded</span>
+          <span className="text-xs font-mono text-[#CDE0E8]/65">{refunds.length} Recorded</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-[#06110C] text-neutral-400 font-mono text-[11px]">
+              <tr className="border-b border-white/10 text-[#CDE0E8]/60 font-mono text-[11px] bg-white/[0.03]">
                 <th className="py-3 px-4">REFUND ID</th>
                 <th className="py-3 px-4">INVOICE ID</th>
                 <th className="py-3 px-4">ORIGINAL PAYMENT</th>
@@ -244,32 +244,32 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
                 <th className="py-3 px-4 text-right">DATE</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#06110C] font-mono">
+            <tbody className="divide-y divide-white/[0.07] font-mono">
               {refunds.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-neutral-400 font-sans">
-                    <p className="text-sm font-semibold text-neutral-300">No refunds found.</p>
+                  <td colSpan={8} className="py-12 text-center text-[#CDE0E8]/60 font-sans">
+                    <p className="text-sm font-semibold text-[#E8F1F5]">No refunds found.</p>
                   </td>
                 </tr>
               ) : (
                 refunds.map((ref) => (
-                  <tr key={ref.id} className="hover:bg-[#06110C]/60 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-neutral-200">{ref.id}</td>
-                    <td className="py-3.5 px-4 text-neutral-300">{ref.invoiceId}</td>
-                    <td className="py-3.5 px-4 text-neutral-400">{ref.paymentId}</td>
-                    <td className="py-3.5 px-4 font-bold text-neutral-100 tabular-nums">
+                  <tr key={ref.id} className="hover:bg-[#1686A8]/[0.08] transition-colors">
+                    <td className="py-3.5 px-4 font-bold text-[#F3F8FA]">{ref.id}</td>
+                    <td className="py-3.5 px-4 text-[#E8F1F5]">{ref.invoiceId}</td>
+                    <td className="py-3.5 px-4 text-[#CDE0E8]/65">{ref.paymentId}</td>
+                    <td className="py-3.5 px-4 font-bold text-[#F3F8FA] tabular-nums">
                       {formatTokenAmount(ref.amount, ref.tokenSymbol)}
                     </td>
-                    <td className="py-3.5 px-4 font-sans text-neutral-300 max-w-xs truncate">
+                    <td className="py-3.5 px-4 font-sans text-[#E8F1F5]/85 max-w-xs truncate">
                       {ref.reason}
                     </td>
                     <td className="py-3.5 px-4">
                       <StatusBadge status={ref.status} size="sm" />
                     </td>
-                    <td className="py-3.5 px-4 text-neutral-400">
+                    <td className="py-3.5 px-4 text-[#CDE0E8]/65">
                       {ref.transactionHash ? truncateHash(ref.transactionHash) : 'Pending'}
                     </td>
-                    <td className="py-3.5 px-4 text-right text-neutral-400">
+                    <td className="py-3.5 px-4 text-right text-[#CDE0E8]/65">
                       {new Date(ref.requestedAt).toLocaleDateString()}
                     </td>
                   </tr>
@@ -291,15 +291,15 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
         >
           <form onSubmit={handleExecuteRefund} className="space-y-4 text-xs">
             {formError && (
-              <div className="p-3 rounded bg-[#06110C] border border-[#A31C18]/50 flex items-center gap-2 text-[#A31C18]">
-                <AlertCircle size={15} className="shrink-0" />
+              <div className="p-3 rounded-xl glass-tint-crimson flex items-center gap-2 text-[#F3F8FA]">
+                <AlertCircle size={15} className="shrink-0 text-[#D71927]" />
                 <span>{formError}</span>
               </div>
             )}
 
             {/* Select Target Payment */}
             <div>
-              <label className="block font-semibold text-neutral-300 mb-1">
+              <label className="block font-semibold text-[#E8F1F5] mb-1">
                 Select Settled Payment
               </label>
               <select
@@ -312,7 +312,7 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
                     setRefundAmount(remaining.toString());
                   }
                 }}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18] font-mono"
+                className="w-full glass-input rounded-lg px-3 py-2 font-mono"
               >
                 {transactions
                   .filter((t) => t.status === 'confirmed')
@@ -325,18 +325,18 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
             </div>
 
             {selectedPayment && (
-              <div className="p-3 rounded bg-[#06110C] border border-[#171717] font-mono space-y-1">
+              <div className="p-3 rounded-xl glass-inset font-mono space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-neutral-400">Total Settled:</span>
-                  <span className="text-neutral-100">{selectedPayment.amount} {selectedPayment.tokenSymbol}</span>
+                  <span className="text-[#CDE0E8]/65">Total Settled:</span>
+                  <span className="text-[#F3F8FA]">{selectedPayment.amount} {selectedPayment.tokenSymbol}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-neutral-400">Already Refunded:</span>
-                  <span className="text-neutral-100">{selectedPayment.refundedAmount || 0} {selectedPayment.tokenSymbol}</span>
+                  <span className="text-[#CDE0E8]/65">Already Refunded:</span>
+                  <span className="text-[#F3F8FA]">{selectedPayment.refundedAmount || 0} {selectedPayment.tokenSymbol}</span>
                 </div>
-                <div className="flex justify-between border-t border-[#171717] pt-1 font-bold">
-                  <span className="text-neutral-300">Max Refundable:</span>
-                  <span className="text-neutral-100">
+                <div className="flex justify-between border-t border-white/10 pt-1 font-bold">
+                  <span className="text-[#E8F1F5]">Max Refundable:</span>
+                  <span className="text-[#1686A8]">
                     {selectedPayment.amount - (selectedPayment.refundedAmount || 0)} {selectedPayment.tokenSymbol}
                   </span>
                 </div>
@@ -345,7 +345,7 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
 
             {/* Refund Amount */}
             <div>
-              <label className="block font-semibold text-neutral-300 mb-1">
+              <label className="block font-semibold text-[#E8F1F5] mb-1">
                 Refund Amount ({selectedPayment?.tokenSymbol || 'USDC'})
               </label>
               <div className="flex items-center gap-2">
@@ -356,7 +356,7 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
                   required
                   value={refundAmount}
                   onChange={(e) => setRefundAmount(e.target.value)}
-                  className="flex-1 bg-[#06110C] border border-[#171717] rounded px-3 py-2 font-mono text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                  className="flex-1 glass-input rounded-lg px-3 py-2 font-mono"
                 />
                 <button
                   type="button"
@@ -365,7 +365,7 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
                       setRefundAmount((selectedPayment.amount - (selectedPayment.refundedAmount || 0)).toString());
                     }
                   }}
-                  className="px-3 py-2 rounded bg-[#06110C] border border-[#171717] text-neutral-300 hover:text-neutral-100 font-mono text-[11px]"
+                  className="px-3 py-2 rounded-lg glass-btn-ghost font-mono text-[11px] cursor-pointer"
                 >
                   Full Balance
                 </button>
@@ -374,7 +374,7 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
 
             {/* Reason */}
             <div>
-              <label className="block font-semibold text-neutral-300 mb-1">
+              <label className="block font-semibold text-[#E8F1F5] mb-1">
                 Audit Reason for Refund
               </label>
               <textarea
@@ -383,22 +383,22 @@ export const RefundsView: React.FC<RefundsViewProps> = ({
                 placeholder="e.g. SLA credit for scheduled maintenance or duplicate test deposit"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                className="w-full glass-input rounded-lg px-3 py-2"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#06110C]">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => setIsProcessModalOpen(false)}
-                className="px-4 py-2 rounded bg-[#06110C] border border-[#171717] text-neutral-300 hover:text-neutral-100 font-mono"
+                className="px-4 py-2 rounded-lg glass-btn-ghost font-mono cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 text-neutral-100 font-bold uppercase tracking-wider shadow-md disabled:opacity-50"
+                className="px-5 py-2 rounded-lg glass-btn-crimson font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? 'Transacting...' : 'Authorize Refund'}
               </button>

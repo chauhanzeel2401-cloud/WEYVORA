@@ -25,57 +25,59 @@ export const WeyvoraOrbitMark: React.FC<{ size?: number; className?: string }> =
       className={`shrink-0 ${className}`}
       aria-label="WEYVORA Transaction Orbit Mark"
     >
-      {/* Outer subtle containment ring */}
+      {/* Outer translucent glass containment ring */}
       <circle
         cx="24"
         cy="24"
         r="22"
-        stroke="#171717"
-        strokeWidth="1.5"
-        strokeOpacity="0.8"
+        stroke="#FFFFFF"
+        strokeWidth="1.25"
+        strokeOpacity="0.22"
       />
 
-      {/* Atmospheric deep forest layer */}
+      {/* Frosted oceanic inner core */}
       <circle
         cx="24"
         cy="24"
         r="18"
-        fill="#06110C"
-        stroke="#171717"
+        fill="#0B1E26"
+        fillOpacity="0.82"
+        stroke="#1686A8"
         strokeWidth="1"
+        strokeOpacity="0.35"
       />
 
-      {/* The Incomplete Financial Transaction Orbit with directional gap */}
+      {/* Primary Coastal Teal Blue Transaction Orbit */}
       <path
         d="M24 6 A 18 18 0 1 1 7.2 30.5"
-        stroke="#A31C18"
-        strokeWidth="2.5"
+        stroke="#1686A8"
+        strokeWidth="2.6"
         strokeLinecap="round"
       />
 
-      {/* Counter-orbital geometric arc */}
+      {/* Warm Cocoa Brown counter-orbital arc */}
       <path
         d="M37 24 A 13 13 0 0 1 24 37"
-        stroke="#A31C18"
-        strokeWidth="1.75"
-        strokeOpacity="0.4"
+        stroke="#8B5A3C"
+        strokeWidth="2"
+        strokeOpacity="0.92"
         strokeLinecap="round"
       />
 
-      {/* Directional cut marker / tangential transit notch */}
+      {/* Classic Crimson Red directional transit notch */}
       <line
         x1="24"
         y1="2"
         x2="24"
         y2="7"
-        stroke="#A31C18"
-        strokeWidth="2"
+        stroke="#D71927"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
 
-      {/* Central Transaction Core with subtle crimson node */}
-      <circle cx="24" cy="24" r="3.5" fill="#A31C18" />
-      <circle cx="24" cy="24" r="6" stroke="#A31C18" strokeWidth="1" strokeOpacity="0.5" />
+      {/* Central Transaction Core */}
+      <circle cx="24" cy="24" r="3.6" fill="#D71927" />
+      <circle cx="24" cy="24" r="6.4" stroke="#1686A8" strokeWidth="1.2" strokeOpacity="0.7" />
     </svg>
   );
 };
@@ -99,10 +101,10 @@ export const WeyvoraLogo: React.FC<LogoProps> = ({
       <WeyvoraOrbitMark size={current.mark} />
       {showWordmark && (
         <div className="flex flex-col">
-          <span className={`font-extrabold uppercase font-sans text-neutral-100 leading-none ${current.text}`}>
+          <span className={`font-extrabold uppercase font-sans text-[#F3F8FA] leading-none ${current.text}`}>
             WEYVORA
           </span>
-          <span className="text-[10px] uppercase font-mono tracking-widest text-neutral-400 mt-0.5">
+          <span className="text-[10px] uppercase font-mono tracking-widest text-[#1686A8] mt-0.5">
             STABLECOIN INFRASTRUCTURE
           </span>
         </div>

@@ -37,33 +37,47 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   ];
 
   return (
-    <section id="hero" className="relative min-h-[92vh] flex items-center pt-8 pb-16 overflow-hidden bg-atmospheric">
-      {/* Subtle atmospheric radial lights strictly in #06110C, #171717, #A31C18 */}
+    <section id="hero" className="relative min-h-[92vh] flex items-center pt-10 pb-20 overflow-hidden">
+      {/* Layered Glassmorphism atmospheric refraction orbs in exact brand hues */}
       <div
-        className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] pointer-events-none rounded-full"
+        className="weyvora-orb-drift absolute -top-16 -left-24 w-[480px] h-[480px] pointer-events-none rounded-full opacity-55"
         style={{
-          background: 'radial-gradient(circle, rgba(163, 28, 24, 0.09) 0%, rgba(6, 17, 12, 0.4) 50%, transparent 75%)',
-          filter: 'blur(70px)',
+          background: 'radial-gradient(circle, rgba(22, 134, 168, 0.42) 0%, transparent 68%)',
+          filter: 'blur(72px)',
+        }}
+      />
+      <div
+        className="weyvora-orb-drift absolute top-24 -right-24 w-[420px] h-[420px] pointer-events-none rounded-full opacity-50"
+        style={{
+          background: 'radial-gradient(circle, rgba(139, 90, 60, 0.42) 0%, transparent 68%)',
+          filter: 'blur(72px)',
+        }}
+      />
+      <div
+        className="absolute bottom-0 left-1/3 w-[380px] h-[300px] pointer-events-none rounded-full opacity-35"
+        style={{
+          background: 'radial-gradient(circle, rgba(215, 25, 39, 0.36) 0%, transparent 70%)',
+          filter: 'blur(80px)',
         }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
           {/* Left Column: Headline and Value Proposition */}
           <div className="lg:col-span-6 space-y-8 text-left">
             {/* Domain Kicker */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#171717] border border-[#171717] text-neutral-300 text-xs font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A31C18]" />
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-md glass-surface text-[#E8F1F5] text-xs font-mono">
+              <span className="w-2 h-2 rounded-full bg-[#1686A8]" />
               <span>ETHEREUM STABLECOIN INFRASTRUCTURE</span>
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-100 leading-[1.08] text-balance">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#F3F8FA] leading-[1.08] text-balance">
               Payments that move at the speed of business.
             </h1>
 
             {/* Supporting Copy */}
-            <p className="text-base sm:text-lg text-neutral-300 font-normal leading-relaxed max-w-xl text-balance">
+            <p className="text-base sm:text-lg text-[#E8F1F5]/82 font-normal leading-relaxed max-w-xl text-balance">
               Create invoices, collect stablecoin payments, and verify every transaction through one intelligent payment infrastructure. Built with cryptographic precision for global merchants.
             </p>
 
@@ -71,10 +85,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 onClick={onLaunchDashboard}
-                className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 rounded transition-all flex items-center gap-3 cursor-pointer shadow-xl"
-                style={{
-                  boxShadow: '0 8px 24px -4px rgba(163, 28, 24, 0.4)',
-                }}
+                className="px-6 py-3.5 text-xs font-bold uppercase tracking-wider rounded-lg glass-btn-primary flex items-center gap-3 cursor-pointer"
               >
                 <span>Launch Dashboard</span>
                 <ArrowRight size={15} />
@@ -82,47 +93,56 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               <button
                 onClick={onExplore}
-                className="px-6 py-3.5 text-xs font-semibold uppercase tracking-wider text-neutral-200 bg-[#171717] hover:bg-[#171717]/80 border border-[#171717] rounded transition-all cursor-pointer"
+                className="px-6 py-3.5 text-xs font-semibold uppercase tracking-wider rounded-lg glass-btn-ghost cursor-pointer"
               >
                 Explore the Platform
               </button>
             </div>
 
-            {/* Proof Points Strip (adjacent to claim) */}
-            <div className="pt-6 border-t border-[#171717] grid grid-cols-3 gap-6 text-left">
-              <div>
-                <p className="text-2xl font-bold text-neutral-100 tabular-nums">0.00%</p>
-                <p className="text-xs text-neutral-400 mt-0.5">Chargeback Risk</p>
+            {/* Proof Points Strip */}
+            <div className="pt-6 border-t border-white/12 grid grid-cols-3 gap-6 text-left">
+              <div className="p-3 rounded-xl glass-inset">
+                <p className="text-2xl font-bold text-[#F3F8FA] tabular-nums">0.00%</p>
+                <p className="text-xs text-[#CDE0E8]/72 mt-0.5">Chargeback Risk</p>
               </div>
-              <div>
-                <p className="text-2xl font-bold text-neutral-100 tabular-nums">&lt; 15s</p>
-                <p className="text-xs text-neutral-400 mt-0.5">On-Chain Settlement</p>
+              <div className="p-3 rounded-xl glass-inset">
+                <p className="text-2xl font-bold text-[#1686A8] tabular-nums">&lt; 15s</p>
+                <p className="text-xs text-[#CDE0E8]/72 mt-0.5">On-Chain Settlement</p>
               </div>
-              <div>
-                <p className="text-2xl font-bold text-neutral-100 tabular-nums">100%</p>
-                <p className="text-xs text-neutral-400 mt-0.5">Idempotent Records</p>
+              <div className="p-3 rounded-xl glass-inset">
+                <p className="text-2xl font-bold text-[#F3F8FA] tabular-nums">100%</p>
+                <p className="text-xs text-[#CDE0E8]/72 mt-0.5">Idempotent Records</p>
               </div>
             </div>
           </div>
 
           {/* Right Column: Live Payment Lifecycle Orbit Visualization */}
           <div className="lg:col-span-6 relative">
-            <div className="rounded-xl border border-[#171717] bg-[#171717]/90 p-6 shadow-2xl relative overflow-hidden">
+            <div className="rounded-2xl glass-surface p-6 relative overflow-hidden">
+              {/* Specular edge line */}
+              <div
+                className="absolute inset-x-0 top-0 h-[2px]"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(22,134,168,0.9) 0%, rgba(139,90,60,0.75) 55%, rgba(215,25,39,0.75) 100%)',
+                }}
+              />
+
               {/* Header inside Visualization Card */}
-              <div className="flex items-center justify-between pb-4 border-b border-[#06110C]">
+              <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <WeyvoraOrbitMark size={24} />
+                  <WeyvoraOrbitMark size={26} />
                   <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-200">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#F3F8FA]">
                       Payment Lifecycle Engine
                     </h2>
-                    <span className="text-[10px] text-neutral-400 font-mono">
+                    <span className="text-[10px] text-[#CDE0E8]/70 font-mono">
                       DEMO FLOW · INTERACTIVE
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#06110C] text-neutral-300 border border-[#171717]">
+                  <span className="text-[10px] uppercase font-mono px-2.5 py-1 rounded-md glass-tint-teal text-[#E6F6FB]">
                     Stage {activeStage + 1} of 4
                   </span>
                 </div>
@@ -137,19 +157,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <button
                       key={stage.name}
                       onClick={() => setActiveStage(idx as 0 | 1 | 2 | 3)}
-                      className={`text-left p-2 rounded transition-all ${
+                      className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-[#06110C] border border-[#A31C18]/60'
+                          ? 'glass-tint-teal border-[#1686A8]/65'
                           : isPast
-                          ? 'bg-[#06110C]/60 border border-[#171717]'
-                          : 'bg-[#171717] border border-[#171717]/40 opacity-60'
+                          ? 'glass-inset border-[#8B5A3C]/45'
+                          : 'bg-white/[0.04] border-white/10 opacity-70 hover:opacity-100'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-[#A31C18]' : isPast ? 'bg-neutral-300' : 'bg-[#171717]'}`} />
-                        {isPast && <CheckCircle2 size={10} className="text-neutral-300" />}
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isActive ? 'bg-[#D71927]' : isPast ? 'bg-[#1686A8]' : 'bg-white/25'
+                          }`}
+                        />
+                        {isPast && <CheckCircle2 size={10} className="text-[#1686A8]" />}
                       </div>
-                      <p className={`text-[10px] font-semibold truncate ${isActive ? 'text-neutral-100' : 'text-neutral-400'}`}>
+                      <p className={`text-[10px] font-semibold truncate ${isActive ? 'text-[#F3F8FA]' : 'text-[#CDE0E8]/75'}`}>
                         {stage.name}
                       </p>
                     </button>
@@ -158,22 +182,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
 
               {/* Dynamic Interactive Stage Display */}
-              <div className="p-4 rounded-lg bg-[#06110C] border border-[#171717] space-y-4">
+              <div className="p-4 rounded-xl glass-inset space-y-4">
                 {activeStage === 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-neutral-400">INVOICE SPECIFICATION</span>
-                      <span className="text-xs font-mono text-neutral-300">INV-1049</span>
+                      <span className="text-xs font-mono text-[#CDE0E8]/75">INVOICE SPECIFICATION</span>
+                      <span className="text-xs font-mono text-[#1686A8]">INV-1049</span>
                     </div>
-                    <div className="flex items-baseline justify-between border-b border-[#171717] pb-3">
+                    <div className="flex items-baseline justify-between border-b border-white/10 pb-3">
                       <div>
-                        <p className="text-sm font-semibold text-neutral-100">Quantum Neural Hosting (Quarterly)</p>
-                        <p className="text-xs text-neutral-400">Bill to: Paradigm Nexus Corp</p>
+                        <p className="text-sm font-semibold text-[#F3F8FA]">Quantum Neural Hosting (Quarterly)</p>
+                        <p className="text-xs text-[#CDE0E8]/75">Bill to: Paradigm Nexus Corp</p>
                       </div>
-                      <p className="text-xl font-bold font-mono text-neutral-100">18,500.00 USDC</p>
+                      <p className="text-xl font-bold font-mono text-[#F3F8FA]">18,500.00 USDC</p>
                     </div>
-                    <p className="text-xs text-neutral-400 flex items-center gap-1.5">
-                      <ShieldCheck size={14} className="text-[#A31C18]" />
+                    <p className="text-xs text-[#CDE0E8]/80 flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-[#1686A8]" />
                       Cryptographically mapped to Merchant vault 0x71C...B820
                     </p>
                   </div>
@@ -182,27 +206,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 {activeStage === 1 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-neutral-400">HOSTED CHECKOUT ROUTE</span>
-                      <span className="text-[10px] font-mono text-neutral-300">ONE-CLICK EMBED</span>
+                      <span className="text-xs font-mono text-[#CDE0E8]/75">HOSTED CHECKOUT ROUTE</span>
+                      <span className="text-[10px] font-mono text-[#8B5A3C]">ONE-CLICK EMBED</span>
                     </div>
-                    <div className="p-2.5 rounded bg-[#171717] border border-[#171717] flex items-center justify-between font-mono text-xs text-neutral-200">
+                    <div className="p-2.5 rounded-lg bg-white/[0.06] border border-white/12 flex items-center justify-between font-mono text-xs text-[#F3F8FA]">
                       <span className="truncate">https://weyvora.pay/pay/INV-1049</span>
                       <button
                         onClick={() => {
                           setIsCopied(true);
                           setTimeout(() => setIsCopied(false), 2000);
                         }}
-                        className="p-1 text-neutral-400 hover:text-neutral-100"
+                        className="p-1 text-[#CDE0E8]/80 hover:text-white cursor-pointer"
                         title="Copy Checkout Link"
                       >
-                        {isCopied ? <span className="text-[10px] text-neutral-200">Copied</span> : <Copy size={13} />}
+                        {isCopied ? <span className="text-[10px] text-[#1686A8]">Copied</span> : <Copy size={13} />}
                       </button>
                     </div>
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-xs text-neutral-400">Supports MetaMask, Coinbase & Web3 Wallets</span>
+                      <span className="text-xs text-[#CDE0E8]/75">Supports MetaMask, Coinbase & Web3 Wallets</span>
                       <button
                         onClick={() => onOpenCheckoutDemo('INV-1002')}
-                        className="text-xs text-neutral-200 hover:text-neutral-100 flex items-center gap-1 font-semibold underline decoration-[#A31C18]"
+                        className="text-xs text-[#F3F8FA] hover:text-[#1686A8] flex items-center gap-1 font-semibold underline decoration-[#1686A8] underline-offset-2 cursor-pointer"
                       >
                         <span>Preview Live Checkout</span>
                         <ExternalLink size={12} />
@@ -214,25 +238,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 {activeStage === 2 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-neutral-400">ON-CHAIN VERIFICATION PIPELINE</span>
-                      <span className="text-[10px] font-mono text-[#A31C18]">CONFIRMING ON SEPOLIA</span>
+                      <span className="text-xs font-mono text-[#CDE0E8]/75">ON-CHAIN VERIFICATION PIPELINE</span>
+                      <span className="text-[10px] font-mono text-[#D71927]">CONFIRMING ON SEPOLIA</span>
                     </div>
-                    <div className="p-3 rounded bg-[#171717] border border-[#171717] space-y-2 text-xs font-mono">
+                    <div className="p-3 rounded-lg bg-white/[0.06] border border-white/12 space-y-2 text-xs font-mono">
                       <div className="flex justify-between">
-                        <span className="text-neutral-400">Tx Hash</span>
-                        <span className="text-neutral-200">0x8f2a...9f01</span>
+                        <span className="text-[#CDE0E8]/70">Tx Hash</span>
+                        <span className="text-[#F3F8FA]">0x8f2a...9f01</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-neutral-400">Token Contract</span>
-                        <span className="text-neutral-200">USDC (0x1c7D...7238)</span>
+                        <span className="text-[#CDE0E8]/70">Token Contract</span>
+                        <span className="text-[#F3F8FA]">USDC (0x1c7D...7238)</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-neutral-400">Gas Used</span>
-                        <span className="text-neutral-200">48,219 units</span>
+                        <span className="text-[#CDE0E8]/70">Gas Used</span>
+                        <span className="text-[#F3F8FA]">48,219 units</span>
                       </div>
                     </div>
-                    <p className="text-xs text-neutral-400 flex items-center gap-1.5">
-                      <RefreshCw size={13} className="animate-spin text-[#A31C18]" />
+                    <p className="text-xs text-[#CDE0E8]/80 flex items-center gap-1.5">
+                      <RefreshCw size={13} className="animate-spin text-[#1686A8]" />
                       Evaluating receipt status and recipient verification rules
                     </p>
                   </div>
@@ -241,36 +265,36 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 {activeStage === 3 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-neutral-400">FINAL MERCH SETTLEMENT</span>
-                      <span className="text-[10px] font-mono text-neutral-200 bg-[#171717] px-2 py-0.5 rounded border border-[#171717]">
+                      <span className="text-xs font-mono text-[#CDE0E8]/75">FINAL MERCH SETTLEMENT</span>
+                      <span className="text-[10px] font-mono text-[#E6F6FB] glass-tint-teal px-2 py-0.5 rounded">
                         SETTLED
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 p-3 rounded bg-[#171717] border border-[#171717]">
-                      <div className="w-8 h-8 rounded-full bg-[#06110C] border border-[#171717] flex items-center justify-center text-neutral-200">
+                    <div className="flex items-center gap-3 p-3 rounded-lg bg-white/[0.06] border border-white/12">
+                      <div className="w-8 h-8 rounded-full glass-tint-teal flex items-center justify-center text-[#1686A8]">
                         <CheckCircle2 size={18} />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-neutral-100">18,500.00 USDC Credited to Merchant</p>
-                        <p className="text-[11px] text-neutral-400">Invoice marked Paid · Accounting ledger synchronized</p>
+                        <p className="text-xs font-bold text-[#F3F8FA]">18,500.00 USDC Credited to Merchant</p>
+                        <p className="text-[11px] text-[#CDE0E8]/75">Invoice marked Paid · Accounting ledger synchronized</p>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-neutral-400 pt-1">
+                    <div className="flex items-center justify-between text-xs text-[#CDE0E8]/75 pt-1">
                       <span>Automated webhook dispatched</span>
-                      <span className="text-neutral-200 font-mono">200 OK</span>
+                      <span className="text-[#1686A8] font-mono">200 OK</span>
                     </div>
                   </div>
                 )}
               </div>
 
               {/* Bottom Testnet / Demonstration Disclaimer */}
-              <div className="mt-4 pt-3 border-t border-[#06110C] flex items-center justify-between text-[11px] text-neutral-400">
+              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-[#CDE0E8]/75">
                 <span className="font-mono">Demonstration state representation</span>
                 <button
                   onClick={() => onOpenCheckoutDemo('INV-1001')}
-                  className="text-neutral-300 hover:text-neutral-100 font-medium flex items-center gap-1"
+                  className="text-[#F3F8FA] hover:text-[#1686A8] font-medium flex items-center gap-1 cursor-pointer"
                 >
-                  <Zap size={11} className="text-[#A31C18]" />
+                  <Zap size={11} className="text-[#D71927]" />
                   <span>Test Real Checkout Flow</span>
                 </button>
               </div>

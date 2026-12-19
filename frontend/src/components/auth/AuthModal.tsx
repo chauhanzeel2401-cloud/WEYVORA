@@ -203,337 +203,359 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#06110C]/85 backdrop-blur-sm"
+        className="fixed inset-0 bg-[#050E13]/72 backdrop-blur-md"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Modal Card */}
-      <div
-        className="relative w-full max-w-md bg-[#171717] border border-[#171717] rounded-xl shadow-2xl p-6 sm:p-8 z-10 text-left"
-        style={{
-          boxShadow: '0 25px 50px -12px rgba(6, 17, 12, 0.95), 0 0 0 1px rgba(163, 28, 24, 0.25)',
-        }}
-      >
-        {/* Header with Orbit Icon */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#06110C]">
-          <div className="flex items-center gap-3">
-            <WeyvoraOrbitMark size={28} />
-            <div>
-              <h3 className="text-base font-bold text-neutral-100">
-                {mode === 'onboarding'
-                  ? `Merchant Onboarding (${onboardingStep}/5)`
-                  : mode === 'signin'
-                  ? 'Merchant Sign In'
-                  : 'Register Merchant Account'}
-              </h3>
-              <p className="text-[11px] text-neutral-400 font-mono">
-                {mode === 'onboarding' ? 'CONFIGURE SETTLEMENT' : 'MERCHANT WORKSPACE ACCESS'}
+      <div className="relative w-full max-w-md glass-modal rounded-2xl overflow-hidden z-10 text-left">
+        <div
+          className="h-[2px] w-full"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(22,134,168,0.9) 0%, rgba(139,90,60,0.75) 55%, rgba(215,25,39,0.8) 100%)',
+          }}
+        />
+        <div className="p-6 sm:p-8">
+          {/* Header with Orbit Icon */}
+          <div className="flex items-center justify-between pb-4 border-b border-white/10">
+            <div className="flex items-center gap-3">
+              <WeyvoraOrbitMark size={30} />
+              <div>
+                <h3 className="text-base font-bold text-[#F3F8FA]">
+                  {mode === 'onboarding'
+                    ? `Merchant Onboarding (${onboardingStep}/5)`
+                    : mode === 'signin'
+                    ? 'Merchant Sign In'
+                    : 'Register Merchant Account'}
+                </h3>
+                <p className="text-[11px] text-[#1686A8] font-mono">
+                  {mode === 'onboarding' ? 'CONFIGURE SETTLEMENT' : 'MERCHANT WORKSPACE ACCESS'}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-[#CDE0E8]/75 hover:text-[#F3F8FA] text-xs font-mono px-2 py-1 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          {error && (
+            <div className="mt-4 p-3 rounded-lg glass-tint-crimson text-xs text-[#FFDCE0]">
+              {error}
+            </div>
+          )}
+
+          {/* SIGN IN VIEW */}
+          {mode === 'signin' && (
+            <div className="mt-6 space-y-4 text-xs">
+              {currentUser ? (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl glass-inset space-y-1">
+                    <div className="flex items-center gap-2 text-[#F3F8FA] font-semibold">
+                      <ShieldCheck size={15} className="text-[#1686A8]" />
+                      <span>Authenticated Google Account</span>
+                    </div>
+                    <p className="text-xs font-mono text-[#CDE0E8]/80 break-all">
+                      {currentUser.email || currentUser.uid}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleContinueExistingSession}
+                    disabled={googleLoading}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary disabled:opacity-60 font-bold uppercase tracking-wider text-xs cursor-pointer"
+                  >
+                    {googleLoading ? 'Loading Workspace...' : 'Open Merchant Workspace'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSwitchAccount}
+                    disabled={googleLoading}
+                    className="w-full py-2.5 rounded-lg glass-btn-ghost font-mono text-xs cursor-pointer"
+                  >
+                    Switch Google Account
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-[#E8F1F5]/80 leading-relaxed">
+                    Sign in with your Google account to access your registered merchant workspace,
+                    invoices, and Sepolia settlement ledger.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleGoogleAuth}
+                    disabled={googleLoading}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary disabled:opacity-60 font-bold uppercase tracking-wider text-xs cursor-pointer"
+                  >
+                    {googleLoading ? 'Authenticating...' : 'Continue with Google'}
+                  </button>
+                </div>
+              )}
+
+              <p className="text-center text-[11px] text-[#CDE0E8]/70 pt-2">
+                Need to set up your merchant profile?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode('register');
+                  }}
+                  className="text-[#F3F8FA] underline decoration-[#1686A8] underline-offset-2 font-semibold cursor-pointer"
+                >
+                  Register Merchant
+                </button>
               </p>
             </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-100 text-xs font-mono"
-          >
-            Cancel
-          </button>
-        </div>
+          )}
 
-        {error && (
-          <div className="mt-4 p-2.5 rounded bg-[#06110C] border border-[#A31C18]/50 text-xs text-[#A31C18]">
-            {error}
-          </div>
-        )}
-
-        {/* SIGN IN VIEW */}
-        {mode === 'signin' && (
-          <div className="mt-6 space-y-4 text-xs">
-            {currentUser ? (
-              <div className="space-y-4">
-                <div className="p-3.5 rounded bg-[#06110C] border border-[#171717] space-y-1">
-                  <div className="flex items-center gap-2 text-neutral-200 font-semibold">
-                    <ShieldCheck size={15} className="text-[#A31C18]" />
-                    <span>Authenticated Google Account</span>
+          {/* REGISTRATION VIEW */}
+          {mode === 'register' && (
+            <form onSubmit={handleStartRegister} className="mt-6 space-y-4 text-xs">
+              {currentUser ? (
+                <div className="p-3 rounded-xl glass-inset space-y-1">
+                  <div className="flex items-center gap-2 text-[#F3F8FA] font-semibold">
+                    <ShieldCheck size={14} className="text-[#1686A8]" />
+                    <span>Google Account Connected</span>
                   </div>
-                  <p className="text-xs font-mono text-neutral-400 break-all">
+                  <p className="text-[11px] font-mono text-[#CDE0E8]/80 break-all">
                     {currentUser.email || currentUser.uid}
                   </p>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleContinueExistingSession}
-                  disabled={googleLoading}
-                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
-                >
-                  {googleLoading ? 'Loading Workspace...' : 'Open Merchant Workspace'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSwitchAccount}
-                  disabled={googleLoading}
-                  className="w-full py-2.5 rounded bg-[#06110C] border border-[#171717] hover:border-[#A31C18]/60 text-neutral-300 font-mono text-xs cursor-pointer"
-                >
-                  Switch Google Account
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-neutral-400 leading-relaxed">
-                  Sign in with your Google account to access your registered merchant workspace,
-                  invoices, and Sepolia settlement ledger.
+              ) : (
+                <p className="text-[#E8F1F5]/80 leading-relaxed">
+                  Connect your Google account to bind your merchant registration and save your
+                  settlement settings to the shared ledger.
                 </p>
+              )}
 
-                <button
-                  type="button"
-                  onClick={handleGoogleAuth}
-                  disabled={googleLoading}
-                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md transition-colors cursor-pointer"
-                >
-                  {googleLoading ? 'Authenticating...' : 'Continue with Google'}
-                </button>
-              </div>
-            )}
-
-            <p className="text-center text-[11px] text-neutral-400 pt-2">
-              Need to set up your merchant profile?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setMode('register');
-                }}
-                className="text-neutral-200 underline font-semibold"
-              >
-                Register Merchant
-              </button>
-            </p>
-          </div>
-        )}
-
-        {/* REGISTRATION VIEW */}
-        {mode === 'register' && (
-          <form onSubmit={handleStartRegister} className="mt-6 space-y-4 text-xs">
-            {currentUser ? (
-              <div className="p-3 rounded bg-[#06110C] border border-[#171717] space-y-1">
-                <div className="flex items-center gap-2 text-neutral-200 font-semibold">
-                  <ShieldCheck size={14} className="text-[#A31C18]" />
-                  <span>Google Account Connected</span>
-                </div>
-                <p className="text-[11px] font-mono text-neutral-400 break-all">
-                  {currentUser.email || currentUser.uid}
-                </p>
-              </div>
-            ) : (
-              <p className="text-neutral-400 leading-relaxed">
-                Connect your Google account to bind your merchant registration and save your
-                settlement settings to the shared ledger.
-              </p>
-            )}
-
-            <div>
-              <label className="block text-neutral-300 font-semibold mb-1">
-                Merchant Billing Email
-              </label>
-              <input
-                type="email"
-                placeholder="contact@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={googleLoading}
-              className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2 cursor-pointer"
-            >
-              {googleLoading
-                ? 'Connecting Google Account...'
-                : currentUser
-                ? 'Continue to Onboarding Setup'
-                : 'Continue with Google to Register'}
-            </button>
-
-            <p className="text-center text-[11px] text-neutral-400 pt-2">
-              Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setMode('signin');
-                }}
-                className="text-neutral-200 underline font-semibold"
-              >
-                Sign In
-              </button>
-            </p>
-          </form>
-        )}
-
-        {/* 5-STEP ONBOARDING WIZARD */}
-        {mode === 'onboarding' && (
-          <div className="mt-6 space-y-5 text-xs">
-            {/* Step 1: Business Name */}
-            {onboardingStep === 1 && (
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">1. Enter Business Name</h4>
-                <p className="text-neutral-400">
-                  What name should appear on customer invoices and checkout pages?
-                </p>
+              <div>
+                <label className="block text-[#E8F1F5] font-semibold mb-1.5">
+                  Merchant Billing Email
+                </label>
                 <input
-                  type="text"
-                  required
-                  value={bizName}
-                  onChange={(e) => setBizName(e.target.value)}
-                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
+                  type="email"
+                  placeholder="contact@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full glass-input rounded-lg px-3 py-2.5"
                 />
-                <button
-                  onClick={() => setOnboardingStep(2)}
-                  className="w-full py-2.5 rounded bg-[#A31C18] text-neutral-100 font-bold uppercase tracking-wider text-xs mt-2"
-                >
-                  Next Step
-                </button>
               </div>
-            )}
 
-            {/* Step 2: Category */}
-            {onboardingStep === 2 && (
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">2. Select Business Category</h4>
-                <p className="text-neutral-400">
-                  Tailors default invoice line items and transaction reports.
-                </p>
-                <select
-                  value={bizCategory}
-                  onChange={(e) => setBizCategory(e.target.value)}
-                  className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-neutral-200 focus:outline-none focus:border-[#A31C18]"
-                >
-                  <option value="Infrastructure & SaaS">Infrastructure & Cloud SaaS</option>
-                  <option value="E-Commerce & Digital Goods">E-Commerce & Retail</option>
-                  <option value="Consulting & Independent Agency">
-                    Independent Contractor / Agency
-                  </option>
-                  <option value="Developer Platform">Web3 Protocol / Foundation</option>
-                </select>
+              <button
+                type="submit"
+                disabled={googleLoading}
+                className="w-full py-2.5 rounded-lg glass-btn-primary disabled:opacity-60 font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+              >
+                {googleLoading
+                  ? 'Connecting Google Account...'
+                  : currentUser
+                  ? 'Continue to Onboarding Setup'
+                  : 'Continue with Google to Register'}
+              </button>
+
+              <p className="text-center text-[11px] text-[#CDE0E8]/70 pt-2">
+                Already have an account?{' '}
                 <button
-                  onClick={() => setOnboardingStep(3)}
-                  className="w-full py-2.5 rounded bg-[#A31C18] text-neutral-100 font-bold uppercase tracking-wider text-xs mt-2"
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode('signin');
+                  }}
+                  className="text-[#F3F8FA] underline decoration-[#1686A8] underline-offset-2 font-semibold cursor-pointer"
                 >
-                  Next Step
+                  Sign In
                 </button>
-              </div>
-            )}
+              </p>
+            </form>
+          )}
 
-            {/* Step 3: Currency */}
-            {onboardingStep === 3 && (
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">
-                  3. Configure Display Currency
-                </h4>
-                <p className="text-neutral-400">
-                  Base reference currency for invoicing summaries.
-                </p>
-                <div className="grid grid-cols-4 gap-2">
-                  {(['USD', 'EUR', 'GBP', 'CAD'] as const).map((curr) => (
-                    <button
-                      key={curr}
-                      onClick={() => setCurrency(curr)}
-                      className={`py-2 rounded font-mono font-bold text-center border ${
-                        currency === curr
-                          ? 'bg-[#06110C] border-[#A31C18] text-neutral-100'
-                          : 'bg-[#171717] border-[#171717] text-neutral-400'
-                      }`}
-                    >
-                      {curr}
-                    </button>
-                  ))}
+          {/* 5-STEP ONBOARDING WIZARD */}
+          {mode === 'onboarding' && (
+            <div className="mt-6 space-y-5 text-xs">
+              {/* Step Progress Bar */}
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((step) => (
+                  <div
+                    key={step}
+                    className={`h-1 rounded-full transition-colors ${
+                      step <= onboardingStep
+                        ? step === 5
+                          ? 'bg-[#D71927]'
+                          : step >= 3
+                          ? 'bg-[#8B5A3C]'
+                          : 'bg-[#1686A8]'
+                        : 'bg-white/12'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* Step 1: Business Name */}
+              {onboardingStep === 1 && (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-[#F3F8FA]">1. Enter Business Name</h4>
+                  <p className="text-[#CDE0E8]/80">
+                    What name should appear on customer invoices and checkout pages?
+                  </p>
+                  <input
+                    type="text"
+                    required
+                    value={bizName}
+                    onChange={(e) => setBizName(e.target.value)}
+                    className="w-full glass-input rounded-lg px-3 py-2.5"
+                  />
+                  <button
+                    onClick={() => setOnboardingStep(2)}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+                  >
+                    Next Step
+                  </button>
                 </div>
-                <button
-                  onClick={() => setOnboardingStep(4)}
-                  className="w-full py-2.5 rounded bg-[#A31C18] text-neutral-100 font-bold uppercase tracking-wider text-xs mt-2"
-                >
-                  Next Step
-                </button>
-              </div>
-            )}
+              )}
 
-            {/* Step 4: Token Selection */}
-            {onboardingStep === 4 && (
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-neutral-100">
-                  4. Preferred Stablecoin Token
-                </h4>
-                <p className="text-neutral-400">
-                  Default token preset for generated payment links.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {SUPPORTED_TOKENS.map((t) => (
-                    <button
-                      key={t.symbol}
-                      onClick={() => setToken(t.symbol)}
-                      className={`p-2.5 rounded border text-left ${
-                        token === t.symbol
-                          ? 'bg-[#06110C] border-[#A31C18] text-neutral-100'
-                          : 'bg-[#171717] border-[#171717] text-neutral-400'
-                      }`}
-                    >
-                      <p className="font-bold font-mono">{t.symbol}</p>
-                      <p className="text-[10px] text-neutral-400">{t.name}</p>
-                    </button>
-                  ))}
+              {/* Step 2: Category */}
+              {onboardingStep === 2 && (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-[#F3F8FA]">2. Select Business Category</h4>
+                  <p className="text-[#CDE0E8]/80">
+                    Tailors default invoice line items and transaction reports.
+                  </p>
+                  <select
+                    value={bizCategory}
+                    onChange={(e) => setBizCategory(e.target.value)}
+                    className="w-full glass-input rounded-lg px-3 py-2.5"
+                  >
+                    <option value="Infrastructure & SaaS">Infrastructure & Cloud SaaS</option>
+                    <option value="E-Commerce & Digital Goods">E-Commerce & Retail</option>
+                    <option value="Consulting & Independent Agency">
+                      Independent Contractor / Agency
+                    </option>
+                    <option value="Developer Platform">Web3 Protocol / Foundation</option>
+                  </select>
+                  <button
+                    onClick={() => setOnboardingStep(3)}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+                  >
+                    Next Step
+                  </button>
                 </div>
-                <button
-                  onClick={() => setOnboardingStep(5)}
-                  className="w-full py-2.5 rounded bg-[#A31C18] text-neutral-100 font-bold uppercase tracking-wider text-xs mt-2"
-                >
-                  Next Step
-                </button>
-              </div>
-            )}
+              )}
 
-            {/* Step 5: Wallet Connect or Skip */}
-            {onboardingStep === 5 && (
-              <div className="space-y-4">
-                <h4 className="text-sm font-bold text-neutral-100">
-                  5. Connect Wallet (Optional)
-                </h4>
-                <p className="text-neutral-400">
-                  Connect your Ethereum Sepolia wallet to receive direct payouts or skip for demo
-                  mode.
-                </p>
-
-                <div className="p-3 rounded bg-[#06110C] border border-[#171717] flex items-center justify-between">
-                  <span className="font-mono text-neutral-300">
-                    {isWalletConnected ? 'Wallet Connected' : 'No Wallet Connected'}
-                  </span>
-                  {!isWalletConnected && (
-                    <button
-                      type="button"
-                      onClick={handleConnectWalletInWizard}
-                      className="px-3 py-1 rounded bg-[#171717] border border-[#171717] text-neutral-200 text-xs font-mono"
-                    >
-                      Connect
-                    </button>
-                  )}
+              {/* Step 3: Currency */}
+              {onboardingStep === 3 && (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-[#F3F8FA]">
+                    3. Configure Display Currency
+                  </h4>
+                  <p className="text-[#CDE0E8]/80">
+                    Base reference currency for invoicing summaries.
+                  </p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(['USD', 'EUR', 'GBP', 'CAD'] as const).map((curr) => (
+                      <button
+                        key={curr}
+                        onClick={() => setCurrency(curr)}
+                        className={`py-2 rounded-lg font-mono font-bold text-center border transition-colors cursor-pointer ${
+                          currency === curr
+                            ? 'glass-tint-teal text-[#F3F8FA]'
+                            : 'glass-inset text-[#CDE0E8]/75 hover:border-white/25'
+                        }`}
+                      >
+                        {curr}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setOnboardingStep(4)}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+                  >
+                    Next Step
+                  </button>
                 </div>
+              )}
 
-                <button
-                  onClick={handleFinishOnboarding}
-                  disabled={savingOnboarding}
-                  className="w-full py-2.5 rounded bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-60 text-neutral-100 font-bold uppercase tracking-wider text-xs shadow-md mt-2 cursor-pointer"
-                >
-                  {savingOnboarding
-                    ? 'Saving Merchant Account...'
-                    : 'Complete Onboarding & Open Workspace'}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              {/* Step 4: Token Selection */}
+              {onboardingStep === 4 && (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-[#F3F8FA]">
+                    4. Preferred Stablecoin Token
+                  </h4>
+                  <p className="text-[#CDE0E8]/80">
+                    Default token preset for generated payment links.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {SUPPORTED_TOKENS.map((t) => (
+                      <button
+                        key={t.symbol}
+                        onClick={() => setToken(t.symbol)}
+                        className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                          token === t.symbol
+                            ? 'glass-tint-teal text-[#F3F8FA]'
+                            : 'glass-inset text-[#CDE0E8]/75 hover:border-white/25'
+                        }`}
+                      >
+                        <p className="font-bold font-mono">{t.symbol}</p>
+                        <p className="text-[10px] text-[#CDE0E8]/70">{t.name}</p>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setOnboardingStep(5)}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+                  >
+                    Next Step
+                  </button>
+                </div>
+              )}
+
+              {/* Step 5: Wallet Connect or Skip */}
+              {onboardingStep === 5 && (
+                <div className="space-y-4">
+                  <h4 className="text-sm font-bold text-[#F3F8FA]">
+                    5. Connect Wallet (Optional)
+                  </h4>
+                  <p className="text-[#CDE0E8]/80">
+                    Connect your Ethereum Sepolia wallet to receive direct payouts or skip for demo
+                    mode.
+                  </p>
+
+                  <div className="p-3 rounded-xl glass-inset flex items-center justify-between">
+                    <span className="font-mono text-[#E8F1F5]">
+                      {isWalletConnected ? 'Wallet Connected' : 'No Wallet Connected'}
+                    </span>
+                    {!isWalletConnected && (
+                      <button
+                        type="button"
+                        onClick={handleConnectWalletInWizard}
+                        className="px-3 py-1.5 rounded-md glass-btn-ghost text-xs font-mono cursor-pointer"
+                      >
+                        Connect
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={handleFinishOnboarding}
+                    disabled={savingOnboarding}
+                    className="w-full py-2.5 rounded-lg glass-btn-primary disabled:opacity-60 font-bold uppercase tracking-wider text-xs mt-2 cursor-pointer"
+                  >
+                    {savingOnboarding
+                      ? 'Saving Merchant Account...'
+                      : 'Complete Onboarding & Open Workspace'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
