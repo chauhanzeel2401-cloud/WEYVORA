@@ -13,7 +13,7 @@ import {
   resolveMode,
 } from '../../database/schema/ledgerStore.ts';
 import { inspectDatabaseSchema } from '../../database/migrations/initDatabase.ts';
-import { getConnectionInfo, pool } from '../../../src/db/index.ts';
+import { getConnectionInfo, pool } from '../../db/index.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
 export function createHealthController(allowedOrigins: Set<string>) {

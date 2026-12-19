@@ -4,7 +4,7 @@
  */
 
 import { desc, eq, sql } from 'drizzle-orm';
-import { db } from '../../../src/db/index.ts';
+import { db } from '../../db/index.ts';
 import {
   customers,
   invoices,
@@ -14,7 +14,7 @@ import {
   refunds,
   transactions,
   users,
-} from '../../../src/db/schema.ts';
+} from '../../db/schema.ts';
 import type {
   ActivityNotification,
   AppMode,

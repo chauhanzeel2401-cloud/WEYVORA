@@ -4,7 +4,7 @@
  */
 
 import 'dotenv/config';
-import { pool } from '../../../src/db/index.ts';
+import { pool } from '../../db/index.ts';
 import { initializeDatabase } from './initDatabase.ts';
 
 async function main(): Promise<void> {

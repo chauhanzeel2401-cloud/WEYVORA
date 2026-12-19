@@ -371,9 +371,9 @@ Implemented in `backend/src/services/blockchainVerifier.ts`:
 
 ## 10. Database Documentation
 
-WEYVORA uses **PostgreSQL** with **Drizzle ORM** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`).
+WEYVORA uses **PostgreSQL** with **Drizzle ORM** (`backend/db/schema.ts`, `backend/db/index.ts`, `drizzle/drizzle.config.ts`).
 
-### Connection Resolution Priority (`src/db/index.ts`)
+### Connection Resolution Priority (`backend/db/index.ts`)
 
 1. `DATABASE_URL` (standard connection URI, e.g., Render PostgreSQL).
 2. `SQL_HOST` with `SQL_PORT` (default `5432`), `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` (supports Cloud SQL Unix socket paths when host starts with `/`).
@@ -592,6 +592,9 @@ Authorization: Bearer <FIREBASE_ID_TOKEN>
 │   │   │   └── ledgerTypes.ts            # Shared backend domain TypeScript types
 │   │   └── schema/
 │   │       └── ledgerStore.ts            # Drizzle ORM repository, transactions & error wrapper
+│   ├── db/                               # PostgreSQL pool & Drizzle ORM schema
+│   │   ├── index.ts
+│   │   └── schema.ts
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── blockchain.ts             # Sepolia config & EIP-55 address validator
@@ -616,9 +619,10 @@ Authorization: Bearer <FIREBASE_ID_TOKEN>
 │   ├── package.json
 │   ├── server.ts                         # Main Express entrypoint (+ Vite dev / static prod serving)
 │   └── tsconfig.json
-├── drizzle/                              # Versioned PostgreSQL SQL migrations
+├── drizzle/                              # Versioned PostgreSQL SQL migrations & Drizzle config
 │   ├── 0000_initial_schema.sql           # Core 8-table schema
-│   └── 0001_multi_stablecoin_registry.sql# Multi-stablecoin & network-aware columns
+│   ├── 0001_multi_stablecoin_registry.sql# Multi-stablecoin & network-aware columns
+│   └── drizzle.config.ts                 # Drizzle Kit CLI configuration
 ├── frontend/                             # React 19 + Vite 8 + Tailwind CSS 4 SPA
 │   ├── index.html                        # HTML entrypoint & metadata
 │   ├── public/
@@ -664,13 +668,11 @@ Authorization: Bearer <FIREBASE_ID_TOKEN>
 ├── smart-contracts/
 │   ├── README.md
 │   └── contracts/WeyvoraPaymentGateway.sol
-├── src/db/                               # Shared Drizzle ORM & pg connection layer
-│   ├── drizzle.config.ts
-│   ├── index.ts
-│   └── schema.ts
 ├── .env.example                          # Placeholder environment variable template
+├── .gitignore
 ├── bun.lock                              # Lockfile present in repository root
 ├── firebase-applet-config.json           # Firebase Web SDK project config
+├── LICENSE                               # MIT License
 ├── metadata.json                         # App name & description metadata
 ├── package.json                          # Root npm workspaces manifest & scripts
 └── README.md
@@ -742,7 +744,7 @@ Authorization: Bearer <FIREBASE_ID_TOKEN>
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | Yes* | — | Full PostgreSQL connection URI (`postgresql://user:pass@host:5432/dbname`). Takes highest priority. |
 | `SQL_HOST` / `SQL_PORT` / `SQL_USER` / `SQL_PASSWORD` / `SQL_DB_NAME` | Alternative* | Port `5432` | Secondary PostgreSQL / Cloud SQL connection parameters (supports Unix socket paths). |
-| `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` | Optional | — | Preferred over `SQL_USER` / `SQL_PASSWORD` when running `drizzle-kit` via `src/db/drizzle.config.ts`. |
+| `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` | Optional | — | Preferred over `SQL_USER` / `SQL_PASSWORD` when running `drizzle-kit` via `drizzle/drizzle.config.ts`. |
 | `PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` / `PGDATABASE` | Alternative* | Port `5432` | Standard libpq fallback connection parameters. |
 | `DB_SSL` | Optional | Auto-detected | Set to `true`/`false` to override automatic TLS detection for managed Postgres hosts. |
 | `PGSSLMODE` | Optional | — | Standard PostgreSQL SSL mode override (`require`, `disable`, etc.). |
@@ -805,7 +807,7 @@ VITE_API_BASE_URL=""
 | `npm run lint` | Runs `tsc --noEmit` in both `frontend/` and `backend/`. |
 | `npm test` | Runs automated unit tests (`tsx --test src/utils/rules.test.ts` inside `frontend/`). |
 | `npm run db:init` | Runs standalone database schema initialization and seeding (`node backend/database/migrations/runInit.ts`). |
-| `npm run db:push` | Pushes Drizzle schema (`drizzle-kit push --config=src/db/drizzle.config.ts`). |
+| `npm run db:push` | Pushes Drizzle schema (`drizzle-kit push --config=drizzle/drizzle.config.ts`). |
 | `npm run preview` | Previews built frontend bundle via Vite preview. |
 | `npm run clean` | Removes `frontend/dist`, `dist`, and `server.js`. |
 
@@ -981,7 +983,7 @@ Runs `tsc --noEmit` across both `frontend/` and `backend/`.
 Contributions that preserve WEYVORA's existing architecture and safety invariants are welcome.
 
 1. Fork or branch from the repository (`git checkout -b feat/your-change`).
-2. Keep changes focused and maintain clean separation between `frontend/`, `backend/`, `src/db/`, `drizzle/`, and `smart-contracts/`.
+2. Keep changes focused and maintain clean separation between `frontend/`, `backend/`, `drizzle/`, and `smart-contracts/`.
 3. Never commit `.env` files, database passwords, service account keys, or private keys.
 4. Run type checks and automated tests before submitting:
    ```bash

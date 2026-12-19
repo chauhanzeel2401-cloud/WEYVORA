@@ -13,5 +13,5 @@
     "noEmit": true,
     "strict": false
   },
-  "include": ["server.ts", "src/**/*.ts", "database/**/*.ts", "../src/db/**/*.ts"]
+  "include": ["server.ts", "src/**/*.ts", "database/**/*.ts", "db/**/*.ts"]
 }

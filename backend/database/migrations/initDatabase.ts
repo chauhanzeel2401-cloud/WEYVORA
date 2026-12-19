@@ -6,7 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getConnectionInfo, pool } from '../../../src/db/index.ts';
+import { getConnectionInfo, pool } from '../../db/index.ts';
 import { ensureModeSeeded } from '../schema/ledgerStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
