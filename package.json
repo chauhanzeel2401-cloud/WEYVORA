@@ -14,7 +14,9 @@
     "preview": "npm --prefix frontend run preview",
     "clean": "rm -rf frontend/dist dist server.js",
     "lint": "npm --prefix frontend run lint && npm --prefix backend run lint",
-    "test": "npm --prefix frontend run test"
+    "test": "npm --prefix frontend run test",
+    "db:init": "node backend/database/migrations/runInit.ts",
+    "db:push": "drizzle-kit push --config=src/db/drizzle.config.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

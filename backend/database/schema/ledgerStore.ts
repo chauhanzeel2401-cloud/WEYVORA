@@ -36,9 +36,76 @@ import {
   DEFAULT_SEPOLIA_PROFILE,
 } from '../migrations/initialSeed.ts';
 
+interface PgLikeError {
+  code?: string;
+  detail?: string;
+  table?: string;
+  column?: string;
+  constraint?: string;
+  message?: string;
+  cause?: unknown;
+}
+
+function extractPgError(error: unknown): PgLikeError {
+  const err = (error ?? {}) as PgLikeError;
+  const cause = (err.cause ?? {}) as PgLikeError;
+  return {
+    code: cause.code || err.code,
+    detail: cause.detail || err.detail,
+    table: cause.table || err.table,
+    column: cause.column || err.column,
+    constraint: cause.constraint || err.constraint,
+    message: cause.message || err.message,
+  };
+}
+
 function wrapDbError(context: string, error: unknown): never {
-  console.error(`[WEYVORA DB] ${context}:`, error);
-  throw new Error('Database operation failed. Please try again later.', { cause: error });
+  const pgErr = extractPgError(error);
+  console.error(`[WEYVORA DB] ${context}:`, {
+    code: pgErr.code,
+    table: pgErr.table,
+    column: pgErr.column,
+    constraint: pgErr.constraint,
+    detail: pgErr.detail,
+    message: pgErr.message,
+    error,
+  });
+
+  switch (pgErr.code) {
+    case '42P01':
+      throw new Error(
+        'Database schema is not initialized (missing required table). Run npm run db:init and restart the server.',
+        { cause: error }
+      );
+    case '42703':
+      throw new Error(
+        'Database schema is missing a required column. Run npm run db:init and restart the server.',
+        { cause: error }
+      );
+    case '23505':
+      throw new Error('A record with this unique identifier already exists.', { cause: error });
+    case '23503':
+      throw new Error('A referenced merchant, customer, or payment record does not exist.', {
+        cause: error,
+      });
+    case '22P02':
+      throw new Error('Invalid data format submitted to the database.', { cause: error });
+    case '28P01':
+      throw new Error(
+        'Database authentication failed. Check your PostgreSQL credentials in environment variables.',
+        { cause: error }
+      );
+    case 'ECONNREFUSED':
+    case 'ENOTFOUND':
+    case 'ETIMEDOUT':
+    case '57P03':
+      throw new Error(
+        'Unable to connect to the PostgreSQL database. Check database availability and connection settings.',
+        { cause: error }
+      );
+    default:
+      throw new Error('Database operation failed. Please try again later.', { cause: error });
+  }
 }
 
 export function resolveMode(raw: unknown): AppMode {
@@ -650,11 +717,31 @@ export async function createInvoiceInDb(params: {
         .from(merchantProfiles)
         .where(eq(merchantProfiles.mode, mode))
         .limit(1);
-      const profile = profileRows[0]
-        ? mapProfileRow(profileRows[0])
-        : mode === 'sepolia'
-          ? { ...DEFAULT_SEPOLIA_PROFILE }
-          : { ...DEFAULT_DEMO_PROFILE };
+
+      let profile: BusinessProfile;
+      if (profileRows[0]) {
+        profile = mapProfileRow(profileRows[0]);
+      } else {
+        const fallback =
+          mode === 'sepolia' ? { ...DEFAULT_SEPOLIA_PROFILE } : { ...DEFAULT_DEMO_PROFILE };
+        const [insertedProfile] = await tx
+          .insert(merchantProfiles)
+          .values({
+            id: fallback.id,
+            mode,
+            name: fallback.name,
+            email: fallback.email,
+            category: fallback.category,
+            displayCurrency: fallback.displayCurrency,
+            preferredToken: fallback.preferredToken,
+            settlementAddress: fallback.settlementAddress,
+            testnetMode: fallback.testnetMode,
+            createdAt: fallback.createdAt,
+          })
+          .onConflictDoNothing()
+          .returning();
+        profile = insertedProfile ? mapProfileRow(insertedProfile) : fallback;
+      }
 
       const customerEmail = rawInvoice.customerEmail!.trim();
       const customerRows = await tx
@@ -669,11 +756,23 @@ export async function createInvoiceInDb(params: {
       if (customerRows[0]) {
         customerRecord = mapCustomerRow(customerRows[0]);
       } else {
+        let candidateCustomerId =
+          rawCustomer?.id?.trim() ||
+          rawInvoice.customerId?.trim() ||
+          `cust-${mode === 'sepolia' ? 'sep' : 'demo'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+        // Avoid primary key collisions if a customer ID already exists in the other mode.
+        const idConflict = await tx
+          .select({ id: customers.id })
+          .from(customers)
+          .where(eq(customers.id, candidateCustomerId))
+          .limit(1);
+        if (idConflict.length > 0) {
+          candidateCustomerId = `cust-${mode === 'sepolia' ? 'sep' : 'demo'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        }
+
         customerRecord = {
-          id:
-            rawCustomer?.id ||
-            rawInvoice.customerId ||
-            `cust-${Date.now().toString().slice(-5)}-${Math.floor(Math.random() * 100)}`,
+          id: candidateCustomerId,
           name: rawCustomer?.name?.trim() || rawInvoice.customerName!.trim(),
           email: rawCustomer?.email?.trim() || customerEmail,
           company: rawCustomer?.company?.trim(),
@@ -698,7 +797,28 @@ export async function createInvoiceInDb(params: {
       }
 
       const uniqueId = await allocateUniqueInvoiceId(mode, rawInvoice.id);
-      const lineItems = Array.isArray(rawInvoice.lineItems) ? rawInvoice.lineItems : [];
+      const rawLineItems = Array.isArray(rawInvoice.lineItems) ? rawInvoice.lineItems : [];
+      const lineItems = rawLineItems.map((item, idx) => {
+        const quantity =
+          typeof item?.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0
+            ? item.quantity
+            : 1;
+        const unitPrice =
+          typeof item?.unitPrice === 'number' && Number.isFinite(item.unitPrice)
+            ? item.unitPrice
+            : 0;
+        const total =
+          typeof item?.total === 'number' && Number.isFinite(item.total)
+            ? item.total
+            : Number((quantity * unitPrice).toFixed(6));
+        return {
+          id: item?.id ? String(item.id) : `item-${idx + 1}`,
+          description: item?.description ? String(item.description).trim() : '',
+          quantity,
+          unitPrice,
+          total,
+        };
+      });
       const authoritativeInvoice: Invoice = {
         id: uniqueId,
         businessId: profile.id,
@@ -968,16 +1088,53 @@ export async function updateProfileInDb(
         ? { ...DEFAULT_SEPOLIA_PROFILE }
         : { ...DEFAULT_DEMO_PROFILE };
 
+    const safeUpdates: Partial<BusinessProfile> = {};
+    if (typeof updates.name === 'string' && updates.name.trim()) {
+      safeUpdates.name = updates.name.trim();
+    }
+    if (typeof updates.email === 'string' && updates.email.trim()) {
+      safeUpdates.email = updates.email.trim();
+    }
+    if (typeof updates.category === 'string' && updates.category.trim()) {
+      safeUpdates.category = updates.category.trim();
+    }
+    if (
+      updates.displayCurrency === 'USD' ||
+      updates.displayCurrency === 'EUR' ||
+      updates.displayCurrency === 'GBP' ||
+      updates.displayCurrency === 'CAD'
+    ) {
+      safeUpdates.displayCurrency = updates.displayCurrency;
+    }
+    if (
+      updates.preferredToken === 'USDC' ||
+      updates.preferredToken === 'USDT' ||
+      updates.preferredToken === 'DAI' ||
+      updates.preferredToken === 'ETH'
+    ) {
+      safeUpdates.preferredToken = updates.preferredToken;
+    }
+    if (typeof updates.settlementAddress === 'string' && updates.settlementAddress.trim()) {
+      safeUpdates.settlementAddress = updates.settlementAddress.trim();
+    }
+    if (typeof updates.testnetMode === 'boolean') {
+      safeUpdates.testnetMode = updates.testnetMode;
+    }
+
     const merged: BusinessProfile = {
       ...current,
-      ...updates,
+      ...safeUpdates,
       id: current.id,
+      createdAt: current.createdAt,
     };
+    const nextOwnerUid = rows[0]?.ownerUid || ownerUid || null;
 
-    await db
-      .update(merchantProfiles)
-      .set({
-        ownerUid: rows[0]?.ownerUid || ownerUid || null,
+    const [saved] = await db
+      .insert(merchantProfiles)
+      .values({
+        id: merged.id,
+        mode,
+        ownerUid: nextOwnerUid,
         name: merged.name,
         email: merged.email,
         category: merged.category,
@@ -985,10 +1142,24 @@ export async function updateProfileInDb(
         preferredToken: merged.preferredToken,
         settlementAddress: merged.settlementAddress,
         testnetMode: merged.testnetMode,
+        createdAt: merged.createdAt,
       })
-      .where(eq(merchantProfiles.id, merged.id));
+      .onConflictDoUpdate({
+        target: merchantProfiles.id,
+        set: {
+          ownerUid: nextOwnerUid,
+          name: merged.name,
+          email: merged.email,
+          category: merged.category,
+          displayCurrency: merged.displayCurrency,
+          preferredToken: merged.preferredToken,
+          settlementAddress: merged.settlementAddress,
+          testnetMode: merged.testnetMode,
+        },
+      })
+      .returning();
 
-    return merged;
+    return saved ? mapProfileRow(saved) : merged;
   } catch (error) {
     wrapDbError('updateProfileInDb failed', error);
   }
@@ -1321,6 +1492,13 @@ export async function markNotificationsReadInDb(mode: AppMode): Promise<void> {
 
 export async function clearModeDataInDb(mode: AppMode): Promise<void> {
   try {
+    const existingProfiles = await db
+      .select({ ownerUid: merchantProfiles.ownerUid })
+      .from(merchantProfiles)
+      .where(eq(merchantProfiles.mode, mode))
+      .limit(1);
+    const preservedOwnerUid = existingProfiles[0]?.ownerUid ?? null;
+
     await db.transaction(async (tx) => {
       await tx.delete(notifications).where(eq(notifications.mode, mode));
       await tx.delete(refunds).where(eq(refunds.mode, mode));
@@ -1331,6 +1509,12 @@ export async function clearModeDataInDb(mode: AppMode): Promise<void> {
       await tx.delete(merchantProfiles).where(eq(merchantProfiles.mode, mode));
     });
     await ensureModeSeeded(mode);
+    if (preservedOwnerUid) {
+      await db
+        .update(merchantProfiles)
+        .set({ ownerUid: preservedOwnerUid })
+        .where(eq(merchantProfiles.mode, mode));
+    }
   } catch (error) {
     wrapDbError(`clearModeDataInDb(${mode}) failed`, error);
   }

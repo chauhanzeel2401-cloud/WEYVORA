@@ -42,15 +42,16 @@ export function createAuthController() {
     registerMerchant: async (req: AuthRequest, res: Response): Promise<void> => {
       try {
         const mode = resolveMode(req.body?.mode);
-        const updates = req.body?.profile || {};
+        const rawUpdates = req.body?.profile || {};
+        const updates: Record<string, unknown> = { ...rawUpdates };
 
-        if (
-          updates.settlementAddress !== undefined &&
-          updates.settlementAddress !== '' &&
-          !ethers.isAddress(String(updates.settlementAddress))
-        ) {
-          res.status(400).json({ error: 'Invalid Ethereum settlement address.' });
-          return;
+        if (updates.settlementAddress !== undefined) {
+          const trimmedAddress = String(updates.settlementAddress).trim();
+          if (trimmedAddress !== '' && !ethers.isAddress(trimmedAddress)) {
+            res.status(400).json({ error: 'Invalid Ethereum settlement address.' });
+            return;
+          }
+          updates.settlementAddress = trimmedAddress;
         }
 
         const result = await registerMerchantProfileInDb({

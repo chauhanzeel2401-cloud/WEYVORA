@@ -58,13 +58,31 @@ export function createPaymentController() {
       try {
         await getOrCreateUser(req.user!.uid, req.user!.email ?? '');
         const mode = resolveMode(req.body?.mode);
-        const updates = req.body?.updates || {};
+        const rawUpdates = req.body?.updates || {};
+        const updates: Record<string, unknown> = { ...rawUpdates };
+
+        if (updates.settlementAddress !== undefined) {
+          const trimmedAddress = String(updates.settlementAddress).trim();
+          if (!ethers.isAddress(trimmedAddress)) {
+            res.status(400).json({ error: 'Invalid Ethereum settlement address.' });
+            return;
+          }
+          updates.settlementAddress = trimmedAddress;
+        }
 
         if (
-          updates.settlementAddress !== undefined &&
-          !ethers.isAddress(String(updates.settlementAddress))
+          updates.displayCurrency !== undefined &&
+          !['USD', 'EUR', 'GBP', 'CAD'].includes(String(updates.displayCurrency))
         ) {
-          res.status(400).json({ error: 'Invalid Ethereum settlement address.' });
+          res.status(400).json({ error: 'Unsupported display currency.' });
+          return;
+        }
+
+        if (
+          updates.preferredToken !== undefined &&
+          !SUPPORTED_TOKENS.some((t) => t.symbol === String(updates.preferredToken))
+        ) {
+          res.status(400).json({ error: 'Unsupported settlement token.' });
           return;
         }
 

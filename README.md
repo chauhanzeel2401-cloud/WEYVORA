@@ -66,6 +66,11 @@ npm run dev
 ## Deployment
 
 - **Build Command:** `npm install && npm run build`
-- **Start Command:** `npm start`
-- **Database Environment Variables:** `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` (and `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` for Drizzle schema pushes).
+- **Start Command:** `npm start` (automatically verifies and initializes missing PostgreSQL tables from `drizzle/0000_initial_schema.sql` before serving API requests)
+- **Manual / Pre-Deploy Migration Commands:**
+  - `npm run db:init` — safely creates any missing tables, columns, foreign keys, and indexes without deleting data
+  - `npm run db:push` — pushes `src/db/schema.ts` directly via Drizzle Kit
+- **Database Environment Variables:**
+  - **Render (recommended):** `DATABASE_URL` (automatic SSL detection for `*.render.com` external hosts, overridable via `DB_SSL=true|false`)
+  - **Cloud SQL / manual host:** `SQL_HOST`, `SQL_PORT`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` (and `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` for Drizzle schema pushes)
 - Leave `VITE_API_BASE_URL` empty when serving frontend and `/api/*` from the same web service.

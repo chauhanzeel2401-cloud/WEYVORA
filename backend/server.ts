@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { Request, Response } from 'express';
+import { initializeDatabase } from './database/migrations/initDatabase.ts';
 import { getAllowedCorsOrigins } from './src/config/cors.ts';
 import {
   apiErrorHandler,
@@ -23,6 +24,9 @@ const FRONTEND_DIR = path.resolve(__dirname, '..', 'frontend');
 const FRONTEND_DIST_DIR = path.resolve(FRONTEND_DIR, 'dist');
 
 async function startServer(): Promise<void> {
+  // Ensure PostgreSQL schema (users, merchant_profiles, invoices, etc.) exists before accepting requests.
+  await initializeDatabase({ seedDefaults: true });
+
   const app = express();
   const port = Number(process.env.PORT) || 3000;
   const allowedOrigins = getAllowedCorsOrigins();

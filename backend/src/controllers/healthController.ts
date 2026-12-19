@@ -12,17 +12,42 @@ import {
   markNotificationsReadInDb,
   resolveMode,
 } from '../../database/schema/ledgerStore.ts';
+import { inspectDatabaseSchema } from '../../database/migrations/initDatabase.ts';
+import { getConnectionInfo, pool } from '../../../src/db/index.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
 export function createHealthController(allowedOrigins: Set<string>) {
   return {
-    getHealth: (_req: Request, res: Response): void => {
-      res.json({
-        status: 'ok',
-        persistence: 'postgresql-cloudsql',
-        corsAllowedOrigins: Array.from(allowedOrigins),
-        timestamp: new Date().toISOString(),
-      });
+    getHealth: async (_req: Request, res: Response): Promise<void> => {
+      const info = getConnectionInfo();
+      const persistence =
+        info.source === 'SQL_HOST' && info.host === 'unix-socket'
+          ? 'postgresql-cloudsql'
+          : 'postgresql';
+      try {
+        await pool.query('SELECT 1');
+        const schema = await inspectDatabaseSchema();
+        const statusCode = schema.isReady ? 200 : 503;
+        res.status(statusCode).json({
+          status: schema.isReady ? 'ok' : 'degraded',
+          persistence,
+          database: 'connected',
+          tablesReady: schema.isReady,
+          missingTables: schema.missingTables,
+          corsAllowedOrigins: Array.from(allowedOrigins),
+          timestamp: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.error('[WEYVORA HEALTH] PostgreSQL check failed:', err);
+        res.status(503).json({
+          status: 'error',
+          persistence,
+          database: 'unreachable',
+          tablesReady: false,
+          corsAllowedOrigins: Array.from(allowedOrigins),
+          timestamp: new Date().toISOString(),
+        });
+      }
     },
 
     getState: async (req: AuthRequest, res: Response): Promise<void> => {

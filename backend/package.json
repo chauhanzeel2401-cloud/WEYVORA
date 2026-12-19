@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "db:init": "node database/migrations/runInit.ts"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
