@@ -995,13 +995,7 @@ Contributions that preserve WEYVORA's existing architecture and safety invariant
 
 ## 23. License
 
-There is currently **no standalone `LICENSE` file** in the repository root.
-
-Source file headers indicate:
-- **Application source files (`frontend/`, `backend/`, `src/db/`):** `SPDX-License-Identifier: Apache-2.0`
-- **Smart contract (`smart-contracts/contracts/WeyvoraPaymentGateway.sol`):** `SPDX-License-Identifier: MIT`
-
-If you intend to distribute this project publicly, add a root `LICENSE` file matching your chosen licensing terms.
+WEYVORA is licensed under the [MIT License](./LICENSE).
 
 ---
 
