@@ -257,7 +257,7 @@ export const DeveloperSettingsView: React.FC = () => {
     "tokenSymbol": "USDC",
     "transactionHash": "0x8f2a1b9c3e4d5f6a...",
     "blockNumber": 6812903,
-    "payer": "0x4A8128362b535B47D1495945F348F3Ec68F2312b"
+    "payer": "0x4a8128362b535b47d1495945f348f3eC68f2312b"
   }
 }`}
             </pre>

@@ -6,6 +6,7 @@
 import { ethers } from 'ethers';
 import { SEPOLIA_CONFIG } from './storage.ts';
 import { SEPOLIA_RPC_URLS } from './defaultData.ts';
+import { validateAndNormalizeAddress } from '../utils/address.ts';
 
 export interface VerificationCheckParams {
   transactionHash: string;
@@ -98,14 +99,36 @@ class WeyvoraVerificationService {
       };
     }
 
-    if (!ethers.isAddress(expectedRecipient)) {
+    const recipientCheck = validateAndNormalizeAddress(
+      expectedRecipient,
+      'Merchant settlement address',
+      { allowZero: false }
+    );
+    if (!recipientCheck.valid) {
       return {
         verified: false,
         status: 'failed',
-        reason: 'Invalid merchant settlement address configured for verification.',
+        reason: recipientCheck.error,
         confirmations: 0,
       };
     }
+
+    const tokenCheck = validateAndNormalizeAddress(
+      expectedTokenAddress,
+      'Token contract address',
+      { allowZero: true }
+    );
+    if (!tokenCheck.valid) {
+      return {
+        verified: false,
+        status: 'failed',
+        reason: tokenCheck.error,
+        confirmations: 0,
+      };
+    }
+
+    const canonicalRecipient = recipientCheck.address;
+    const canonicalTokenAddress = tokenCheck.address;
 
     // Try injected Sepolia provider first if available, then fallback public RPCs
     if (typeof window !== 'undefined') {
@@ -117,9 +140,9 @@ class WeyvoraVerificationService {
           if (Number(network.chainId) === SEPOLIA_CONFIG.chainId) {
             return await this.verifyWithProvider(browserProvider, {
               transactionHash,
-              expectedRecipient,
+              expectedRecipient: canonicalRecipient,
               expectedAmount,
-              expectedTokenAddress,
+              expectedTokenAddress: canonicalTokenAddress,
               expectedDecimals,
             });
           }
@@ -137,9 +160,9 @@ class WeyvoraVerificationService {
         });
         const result = await this.verifyWithProvider(provider, {
           transactionHash,
-          expectedRecipient,
+          expectedRecipient: canonicalRecipient,
           expectedAmount,
-          expectedTokenAddress,
+          expectedTokenAddress: canonicalTokenAddress,
           expectedDecimals,
         });
         if (result.verified || result.status === 'failed') {

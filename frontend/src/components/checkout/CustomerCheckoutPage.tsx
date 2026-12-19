@@ -30,6 +30,7 @@ import { weyvoraStorage, SEPOLIA_CONFIG, SUPPORTED_TOKENS } from '../../services
 import { weyvoraWallet, WalletState } from '../../services/walletService.ts';
 import { weyvoraVerification } from '../../services/verificationService.ts';
 import { truncateHash } from '../../utils/currency.ts';
+import { validateAndNormalizeAddress } from '../../utils/address.ts';
 import { buildInvoicePaymentUrl, buildPaymentLinkUrl } from '../../utils/routing.ts';
 import { WeyvoraLogo } from '../brand/WeyvoraLogo.tsx';
 
@@ -187,10 +188,29 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
     ? buildPaymentLinkUrl(paymentLink.id)
     : '';
 
-  const recipientAddress =
-    invoice?.recipientAddress ||
-    merchantProfile.settlementAddress ||
-    '0x71C94829FAbC77B820D328904728f321A8929112';
+  const rawRecipientAddress =
+    invoice?.recipientAddress || merchantProfile.settlementAddress || '';
+  const recipientValidation = validateAndNormalizeAddress(
+    rawRecipientAddress,
+    'Merchant settlement address',
+    { allowZero: false }
+  );
+  const tokenValidation = validateAndNormalizeAddress(
+    effectiveTokenAddress,
+    'Token contract address',
+    { allowZero: Boolean(targetToken.isNative) }
+  );
+  const recipientAddress = recipientValidation.valid
+    ? recipientValidation.address
+    : rawRecipientAddress;
+  const canonicalTokenAddress = tokenValidation.valid
+    ? tokenValidation.address
+    : effectiveTokenAddress;
+  const checkoutAddressError = !recipientValidation.valid
+    ? recipientValidation.error
+    : !tokenValidation.valid
+    ? tokenValidation.error
+    : null;
   const displayMerchantName = invoice?.merchantName || merchantProfile.name;
 
   // Handle Simulated Demo Payment (strictly prohibited for live/Sepolia records)
@@ -248,7 +268,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
           customerName: 'Anonymous Customer',
           amount: payableAmount,
           tokenSymbol: effectiveToken,
-          tokenAddress: effectiveTokenAddress,
+          tokenAddress: canonicalTokenAddress,
           payerAddress: payerAddr,
           recipientAddress,
           chainId: SEPOLIA_CONFIG.chainId,
@@ -282,6 +302,23 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
       return;
     }
 
+    if (!recipientValidation.valid) {
+      setProcessingState('failed');
+      setStatusMessage(
+        `${recipientValidation.error} Please ask the merchant to update their vault address in Business Settings before paying.`
+      );
+      return;
+    }
+
+    if (!tokenValidation.valid) {
+      setProcessingState('failed');
+      setStatusMessage(tokenValidation.error);
+      return;
+    }
+
+    const validatedRecipient = recipientValidation.address;
+    const validatedTokenAddress = tokenValidation.address;
+
     let activeWallet = weyvoraWallet.getState();
     if (!activeWallet.isConnected) {
       activeWallet = await weyvoraWallet.connect();
@@ -310,9 +347,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
     );
 
     const result = await weyvoraWallet.submitSepoliaPayment(
-      recipientAddress,
+      validatedRecipient,
       payableAmount.toString(),
-      effectiveTokenAddress,
+      validatedTokenAddress,
       targetToken.decimals
     );
 
@@ -329,9 +366,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
 
     const clientVerification = await weyvoraVerification.verifyPayment({
       transactionHash: result.txHash,
-      expectedRecipient: recipientAddress,
+      expectedRecipient: validatedRecipient,
       expectedAmount: payableAmount,
-      expectedTokenAddress: effectiveTokenAddress,
+      expectedTokenAddress: validatedTokenAddress,
       expectedChainId: SEPOLIA_CONFIG.chainId,
       expectedDecimals: targetToken.decimals,
       mode: 'blockchain',
@@ -383,9 +420,9 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
           customerName: 'Web3 Payer',
           amount: payableAmount,
           tokenSymbol: effectiveToken,
-          tokenAddress: effectiveTokenAddress,
+          tokenAddress: validatedTokenAddress,
           payerAddress,
-          recipientAddress,
+          recipientAddress: validatedRecipient,
           chainId: SEPOLIA_CONFIG.chainId,
           transactionHash: result.txHash,
           status: 'confirmed',
@@ -616,7 +653,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                   <p className="text-[10px] font-mono text-neutral-500 mt-1">
                     {targetToken.isNative
                       ? 'Native Sepolia ETH'
-                      : `${targetToken.name} · ${truncateHash(effectiveTokenAddress)}`}
+                      : `${targetToken.name} · ${truncateHash(canonicalTokenAddress)}`}
                   </p>
                 </div>
               </div>
@@ -819,7 +856,7 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                           <p className="text-[10px] font-mono text-neutral-400 mt-0.5">
                             {targetToken.isNative
                               ? 'Native Sepolia Ether transfer'
-                              : `ERC-20 Contract: ${effectiveTokenAddress} (${targetToken.decimals} decimals)`}
+                              : `ERC-20 Contract: ${canonicalTokenAddress} (${targetToken.decimals} decimals)`}
                           </p>
                         </div>
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#171717] text-neutral-200">
@@ -898,6 +935,19 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                     </div>
                   )}
 
+                  {/* Address validation warning if invoice/merchant vault address is invalid */}
+                  {(paymentMode === 'blockchain' || isLiveSepoliaInvoice) && checkoutAddressError && (
+                    <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#A31C18]/50 flex items-start gap-2.5 text-xs">
+                      <AlertTriangle size={16} className="text-[#A31C18] shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-left">
+                        <p className="font-semibold text-neutral-100">Invalid Payment Address Configuration</p>
+                        <p className="text-neutral-300 font-mono leading-relaxed break-all">
+                          {checkoutAddressError}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Status or Progress Feedback */}
                   {processingState !== 'idle' && (
                     <div className="p-3.5 rounded-lg bg-[#06110C] border border-[#171717] flex items-center gap-3 text-xs">
@@ -920,7 +970,12 @@ export const CustomerCheckoutPage: React.FC<CustomerCheckoutPageProps> = ({
                         ? handleExecuteDemoPayment
                         : handleExecuteBlockchainPayment
                     }
-                    disabled={processingState === 'submitting' || processingState === 'verifying'}
+                    disabled={
+                      processingState === 'submitting' ||
+                      processingState === 'verifying' ||
+                      ((paymentMode === 'blockchain' || isLiveSepoliaInvoice) &&
+                        Boolean(checkoutAddressError))
+                    }
                     className="w-full py-4 text-xs font-bold uppercase tracking-wider text-neutral-100 bg-[#A31C18] hover:bg-[#A31C18]/90 disabled:opacity-50 rounded-lg transition-all flex items-center justify-center gap-2 shadow-xl cursor-pointer"
                     style={{
                       boxShadow: '0 8px 24px -4px rgba(163, 28, 24, 0.45)',

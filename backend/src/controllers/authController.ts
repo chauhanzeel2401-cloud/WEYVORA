@@ -4,13 +4,13 @@
  */
 
 import type { Response } from 'express';
-import { ethers } from 'ethers';
 import type { AuthRequest } from '../middleware/auth.ts';
 import {
   ensureUserAndMerchantSession,
   registerMerchantProfileInDb,
   resolveMode,
 } from '../../database/schema/ledgerStore.ts';
+import { validateAndNormalizeAddress } from '../config/blockchain.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
 export function createAuthController() {
@@ -47,11 +47,20 @@ export function createAuthController() {
 
         if (updates.settlementAddress !== undefined) {
           const trimmedAddress = String(updates.settlementAddress).trim();
-          if (trimmedAddress !== '' && !ethers.isAddress(trimmedAddress)) {
-            res.status(400).json({ error: 'Invalid Ethereum settlement address.' });
-            return;
+          if (trimmedAddress !== '') {
+            const addressCheck = validateAndNormalizeAddress(
+              trimmedAddress,
+              'Merchant settlement address',
+              { allowZero: false }
+            );
+            if (!addressCheck.valid) {
+              res.status(400).json({ error: addressCheck.error });
+              return;
+            }
+            updates.settlementAddress = addressCheck.address;
+          } else {
+            updates.settlementAddress = '';
           }
-          updates.settlementAddress = trimmedAddress;
         }
 
         const result = await registerMerchantProfileInDb({

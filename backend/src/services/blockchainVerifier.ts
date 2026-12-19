@@ -10,6 +10,7 @@ import {
   SEPOLIA_CONFIG,
   SEPOLIA_RPC_URLS,
   ZERO_ADDRESS,
+  validateAndNormalizeAddress,
 } from '../config/blockchain.ts';
 
 export async function verifySepoliaTransactionOnChain(params: {
@@ -36,17 +37,36 @@ export async function verifySepoliaTransactionOnChain(params: {
     };
   }
 
-  if (!ethers.isAddress(expectedRecipient)) {
+  const recipientCheck = validateAndNormalizeAddress(
+    expectedRecipient,
+    'Merchant settlement address',
+    { allowZero: false }
+  );
+  if (!recipientCheck.valid) {
     return {
       verified: false,
       status: 'failed',
       confirmations: 0,
-      reason: 'Invalid merchant settlement address configured on invoice.',
+      reason: recipientCheck.error,
     };
   }
 
-  const normalizedRecipient = expectedRecipient.toLowerCase();
-  const normalizedToken = expectedTokenAddress.toLowerCase();
+  const tokenCheck = validateAndNormalizeAddress(
+    expectedTokenAddress,
+    'Token contract address',
+    { allowZero: true }
+  );
+  if (!tokenCheck.valid) {
+    return {
+      verified: false,
+      status: 'failed',
+      confirmations: 0,
+      reason: tokenCheck.error,
+    };
+  }
+
+  const normalizedRecipient = recipientCheck.address.toLowerCase();
+  const normalizedToken = tokenCheck.address.toLowerCase();
   const expectedUnits = ethers.parseUnits(expectedAmount.toString(), expectedDecimals);
 
   let lastError = 'Unable to query Ethereum Sepolia RPC.';

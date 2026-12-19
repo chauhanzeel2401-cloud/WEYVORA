@@ -174,3 +174,86 @@ test('normalizeApiBaseUrl strips trailing slashes and blocks localhost in produc
   assert.equal(buildApiUrl('https://weyvora.onrender.com', '/api/invoices/INV-2001'), 'https://weyvora.onrender.com/api/invoices/INV-2001');
   assert.equal(buildApiUrl('', '/api/invoices/INV-2001'), '/api/invoices/INV-2001');
 });
+
+import { ethers } from 'ethers';
+import { validateAndNormalizeAddress } from './address.ts';
+import { ERC20_TRANSFER_ABI, prepareSepoliaPaymentParams } from '../services/walletService.ts';
+
+test('validateAndNormalizeAddress accepts valid lowercase and EIP-55 addresses and rejects bad checksums', () => {
+  const validChecksum = '0x71C94829fabc77b820D328904728f321A8929112';
+  const lowercase = '0x71c94829fabc77b820d328904728f321a8929112';
+  const badMixedCase = '0x71C94829FAbC77B820D328904728f321A8929112';
+
+  const okLower = validateAndNormalizeAddress(lowercase, 'Merchant settlement address');
+  assert.deepEqual(okLower, { valid: true, address: validChecksum });
+
+  const okChecksum = validateAndNormalizeAddress(`  ${validChecksum}  `, 'Merchant settlement address');
+  assert.deepEqual(okChecksum, { valid: true, address: validChecksum });
+
+  const badCheck = validateAndNormalizeAddress(badMixedCase, 'Merchant settlement address');
+  assert.equal(badCheck.valid, false);
+  assert.match(badCheck.error, /invalid EIP-55 checksum/i);
+
+  const zeroVault = validateAndNormalizeAddress(ethers.ZeroAddress, 'Merchant settlement address', {
+    allowZero: false,
+  });
+  assert.equal(zeroVault.valid, false);
+
+  const zeroNativeToken = validateAndNormalizeAddress(ethers.ZeroAddress, 'Token contract address', {
+    allowZero: true,
+  });
+  assert.deepEqual(zeroNativeToken, { valid: true, address: ethers.ZeroAddress });
+
+  const malformed = validateAndNormalizeAddress('0x1234', 'Merchant settlement address');
+  assert.equal(malformed.valid, false);
+
+  for (const token of SUPPORTED_TOKENS) {
+    const tokenRes = validateAndNormalizeAddress(token.contractAddress, token.symbol, {
+      allowZero: Boolean(token.isNative),
+    });
+    assert.equal(tokenRes.valid, true, `${token.symbol} contract address must be valid`);
+  }
+});
+
+test('prepareSepoliaPaymentParams builds valid ERC-20 USDT and native ETH payloads and blocks bad addresses', () => {
+  const usdt = SUPPORTED_TOKENS.find((t) => t.symbol === 'USDT')!;
+  const lowercaseRecipient = '0x71c94829fabc77b820d328904728f321a8929112';
+  const expectedChecksum = '0x71C94829fabc77b820D328904728f321A8929112';
+
+  const erc20Prepared = prepareSepoliaPaymentParams(
+    lowercaseRecipient,
+    '25.5',
+    usdt.contractAddress.toLowerCase(),
+    usdt.decimals
+  );
+  assert.equal(erc20Prepared.ok, true);
+  assert.equal(erc20Prepared.kind, 'erc20');
+  assert.equal(erc20Prepared.recipientAddress, expectedChecksum);
+  assert.equal(erc20Prepared.tokenAddress, usdt.contractAddress);
+  assert.equal(erc20Prepared.units, 25500000n);
+
+  const iface = new ethers.Interface(ERC20_TRANSFER_ABI);
+  const decoded = iface.decodeFunctionData('transfer', erc20Prepared.data);
+  assert.equal(decoded[0], expectedChecksum);
+  assert.equal(decoded[1], 25500000n);
+
+  const badRecipient = prepareSepoliaPaymentParams(
+    '0x71C94829FAbC77B820D328904728f321A8929112',
+    '25.5',
+    usdt.contractAddress,
+    usdt.decimals
+  );
+  assert.equal(badRecipient.ok, false);
+  assert.match(badRecipient.error, /invalid EIP-55 checksum/i);
+
+  const nativePrepared = prepareSepoliaPaymentParams(
+    lowercaseRecipient,
+    '0.05',
+    ethers.ZeroAddress,
+    18
+  );
+  assert.equal(nativePrepared.ok, true);
+  assert.equal(nativePrepared.kind, 'native');
+  assert.equal(nativePrepared.recipientAddress, expectedChecksum);
+  assert.equal(nativePrepared.valueWei, 50000000000000000n);
+});

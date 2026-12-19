@@ -20,6 +20,7 @@ import { weyvoraStorage, SUPPORTED_TOKENS, SEPOLIA_CONFIG } from '../../services
 import { weyvoraWallet, WalletState } from '../../services/walletService.ts';
 import { logOut } from '../../lib/firebase.ts';
 import { truncateHash } from '../../utils/currency.ts';
+import { validateAndNormalizeAddress } from '../../utils/address.ts';
 
 interface BusinessSettingsViewProps {
   onSignOut: () => void;
@@ -61,6 +62,16 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError(null);
+    const addressCheck = validateAndNormalizeAddress(
+      settlementAddress,
+      'Merchant settlement address',
+      { allowZero: false }
+    );
+    if (!addressCheck.valid) {
+      setSaveError(addressCheck.error);
+      return;
+    }
+
     try {
       const updated = await weyvoraStorage.updateProfileAsync(
         {
@@ -69,11 +80,12 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
           category,
           displayCurrency,
           preferredToken,
-          settlementAddress,
+          settlementAddress: addressCheck.address,
         },
         activeMode
       );
       setProfile(updated);
+      setSettlementAddress(updated.settlementAddress);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2500);
     } catch (err: unknown) {
@@ -207,8 +219,11 @@ export const BusinessSettingsView: React.FC<BusinessSettingsViewProps> = ({
             <input
               type="text"
               value={settlementAddress}
-              onChange={(e) => setSettlementAddress(e.target.value)}
-              placeholder="0x71C94829FAbC77B820D328904728f321A8929112"
+              onChange={(e) => {
+                setSettlementAddress(e.target.value);
+                if (saveError) setSaveError(null);
+              }}
+              placeholder="0x71C94829fabc77b820D328904728f321A8929112"
               className="w-full bg-[#06110C] border border-[#171717] rounded px-3 py-2 text-xs font-mono text-neutral-200 focus:outline-none focus:border-[#A31C18]"
             />
           </div>

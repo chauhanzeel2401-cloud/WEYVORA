@@ -54,3 +54,57 @@ export const SEPOLIA_CONFIG: NetworkConfig = {
   explorerUrl: 'https://sepolia.etherscan.io',
   currencySymbol: 'ETH',
 };
+
+export interface AddressValidationOptions {
+  allowZero?: boolean;
+}
+
+export type AddressValidationResult =
+  | { valid: true; address: string; error?: undefined }
+  | { valid: false; address?: undefined; error: string };
+
+const ETH_ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
+
+/**
+ * Validates an Ethereum address using ethers.js v6 rules without silently
+ * mutating mistyped mixed-case addresses. Valid lowercase/uppercase addresses
+ * are normalized to canonical EIP-55 checksum form.
+ */
+export function validateAndNormalizeAddress(
+  raw: string | undefined | null,
+  label = 'Ethereum address',
+  options: AddressValidationOptions = {}
+): AddressValidationResult {
+  const { allowZero = false } = options;
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+
+  if (!trimmed) {
+    return { valid: false, error: `${label} is required.` };
+  }
+
+  if (!ETH_ADDRESS_PATTERN.test(trimmed)) {
+    return {
+      valid: false,
+      error: `${label} is not a valid Ethereum address format. Expected 0x followed by 40 hexadecimal characters.`,
+    };
+  }
+
+  let normalized: string;
+  try {
+    normalized = ethers.getAddress(trimmed);
+  } catch {
+    return {
+      valid: false,
+      error: `${label} (${trimmed}) has an invalid EIP-55 checksum. Please double-check the address capitalization or re-enter it directly from your wallet.`,
+    };
+  }
+
+  if (!allowZero && normalized === ethers.ZeroAddress) {
+    return {
+      valid: false,
+      error: `${label} cannot be the zero address (${ethers.ZeroAddress}).`,
+    };
+  }
+
+  return { valid: true, address: normalized };
+}

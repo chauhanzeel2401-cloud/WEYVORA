@@ -4,7 +4,6 @@
  */
 
 import type { Request, Response } from 'express';
-import { ethers } from 'ethers';
 import type {
   Customer,
   Invoice,
@@ -23,7 +22,11 @@ import {
   settleInvoiceInDb,
   updateInvoiceStatusInDb,
 } from '../../database/schema/ledgerStore.ts';
-import { SEPOLIA_CONFIG, SUPPORTED_TOKENS } from '../config/blockchain.ts';
+import {
+  SEPOLIA_CONFIG,
+  SUPPORTED_TOKENS,
+  validateAndNormalizeAddress,
+} from '../config/blockchain.ts';
 import { verifySepoliaTransactionOnChain } from '../services/blockchainVerifier.ts';
 import { broadcastSync } from '../services/sseService.ts';
 
@@ -156,12 +159,39 @@ export function createInvoiceController() {
         const tokenConfig =
           SUPPORTED_TOKENS.find((t) => t.symbol === targetInvoice.tokenSymbol) ||
           SUPPORTED_TOKENS[0];
-        const expectedRecipient =
+        const rawExpectedRecipient =
           targetInvoice.recipientAddress || merchantProfile.settlementAddress;
-        const expectedTokenAddress = targetInvoice.tokenAddress || tokenConfig.contractAddress;
+        const rawExpectedTokenAddress = targetInvoice.tokenAddress || tokenConfig.contractAddress;
+
+        let expectedRecipient = rawExpectedRecipient;
+        let expectedTokenAddress = rawExpectedTokenAddress;
 
         let verification: OnChainVerificationOutput;
         if (targetInvoice.paymentMode === 'blockchain' || foundMode === 'sepolia') {
+          const recipientCheck = validateAndNormalizeAddress(
+            rawExpectedRecipient,
+            'Merchant settlement address',
+            { allowZero: false }
+          );
+          if (!recipientCheck.valid) {
+            res.status(400).json({
+              error: `${recipientCheck.error} Please update the merchant vault address in Business Settings.`,
+            });
+            return;
+          }
+          expectedRecipient = recipientCheck.address;
+
+          const tokenCheck = validateAndNormalizeAddress(
+            rawExpectedTokenAddress,
+            'Token contract address',
+            { allowZero: Boolean(tokenConfig.isNative) }
+          );
+          if (!tokenCheck.valid) {
+            res.status(400).json({ error: tokenCheck.error });
+            return;
+          }
+          expectedTokenAddress = tokenCheck.address;
+
           verification = await verifySepoliaTransactionOnChain({
             transactionHash,
             expectedRecipient,
@@ -187,6 +217,9 @@ export function createInvoiceController() {
           };
         }
 
+        const payerCheck = validateAndNormalizeAddress(payerAddress, 'Payer address', {
+          allowZero: false,
+        });
         const confirmedAt = verification.timestamp || new Date().toISOString();
         const newTx: PaymentRecord = {
           id: `pay-rec-${Date.now().toString().slice(-5)}-${Math.floor(Math.random() * 100)}`,
@@ -195,8 +228,8 @@ export function createInvoiceController() {
           amount: targetInvoice.amount,
           tokenSymbol: targetInvoice.tokenSymbol,
           tokenAddress: expectedTokenAddress,
-          payerAddress: ethers.isAddress(payerAddress)
-            ? payerAddress
+          payerAddress: payerCheck.valid
+            ? payerCheck.address
             : '0x38F1C4E280A19F8803E746C422894E412F0B9A10',
           recipientAddress: expectedRecipient,
           chainId: targetInvoice.chainId || SEPOLIA_CONFIG.chainId,
