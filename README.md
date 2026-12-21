@@ -46,8 +46,7 @@ WEYVORA helps businesses create invoices and payment links, accept cryptocurrenc
 - **Demo Mode:** Explore the dashboard and workflow using sample data and simulated payments.
 - **Sepolia Mode:** Test wallet payments and transaction verification on the Ethereum Sepolia test network using test tokens.
 
-Sepolia tokens have no real monetary value. Do not use the application for real-money payments without additional production security reviews and testing.
-
+WEYVORA supports blockchain payment testing on Sepolia and can be configured for real stablecoin transactions on Ethereum Mainnet. Mainnet transactions involve real assets and blockchain gas fees. Ensure the correct network, token contracts, and production security settings are configured before processing real payments.
 ## Getting Started
 
 ### Requirements
